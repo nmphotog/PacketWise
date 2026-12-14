@@ -6,6 +6,9 @@ import PacketCore
 struct DiscoverView: View {
     @StateObject private var model = ScannerModel()
     @State private var mode: Mode = .list
+    @State private var showAdvanced = false
+    @AppStorage("discover.tcp") private var useTCP = true
+    @AppStorage("discover.udp") private var useUDP = false
 
     enum Mode: String, CaseIterable, Identifiable {
         case list = "List", map = "Map"
@@ -15,7 +18,7 @@ struct DiscoverView: View {
     var body: some View {
         VStack(spacing: 0) {
             header
-            if let c = model.silentCheck { silentBanner(c) }
+            if let c = model.silentCheck { silentBanner(c) } else { advanced }
             Divider()
             content
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -37,7 +40,12 @@ struct DiscoverView: View {
                 }
             }
         }
-        .task { model.start() }
+        .task {
+            model.options = Discovery.Options(tcp: useTCP, udp: useUDP)
+            model.start()
+        }
+        .onChange(of: useTCP) { model.options.tcp = useTCP }
+        .onChange(of: useUDP) { model.options.udp = useUDP }
     }
 
     private var header: some View {
@@ -69,12 +77,32 @@ struct DiscoverView: View {
         }
     }
 
+    /// Which probes follow ping. Applies to the next scan.
+    private var advanced: some View {
+        DisclosureGroup(isExpanded: $showAdvanced) {
+            VStack(alignment: .leading, spacing: 8) {
+                Toggle("TCP check (10 common ports)", isOn: $useTCP)
+                Toggle("UDP check (port 33434, traceroute style)", isOn: $useUDP)
+                Text("Run on addresses that ignored ping. A host counts as found if a TCP port accepts or resets, or if UDP draws an ICMP port-unreachable. Changes apply to the next scan.")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+            .font(.subheadline)
+            .padding(.top, 8)
+        } label: {
+            let head = Text("Advanced").fontWeight(.semibold).foregroundStyle(.tint)
+            let rest = Text(useTCP || useUDP ? "Ping, then \(Discovery.Options(tcp: useTCP, udp: useUDP).label)" : "Ping only").foregroundStyle(.secondary)
+            Text("\(head)  \(rest)").font(.footnote)
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 8)
+    }
+
     /// Shown while the background TCP pass runs, so it's never a silent wait.
     private func silentBanner(_ c: ScannerModel.SilentCheck) -> some View {
         HStack(spacing: 12) {
             ProgressView().controlSize(.small)
             VStack(alignment: .leading, spacing: 4) {
-                Text("Checking \(c.total) silent addresses (TCP)")
+                Text("Checking \(c.total) silent addresses (\(c.methods))")
                     .font(.subheadline.weight(.semibold))
                 Text("\(c.done) of \(c.total) · \(c.found == 0 ? "none found yet" : "\(c.found) found that ignore ping")")
                     .font(.caption.monospacedDigit())
@@ -124,8 +152,8 @@ struct DiscoverView: View {
                         .font(.subheadline)
                         .foregroundStyle(h.hostname == nil ? Color.secondary : Color.primary)
                         .lineLimit(1)
-                    if h.noPing {
-                        Text("No ping · found by TCP")
+                    if let method = h.foundBy {
+                        Text("No ping · found by \(method.rawValue)")
                             .font(.caption2.weight(.semibold))
                             .foregroundStyle(.orange)
                             .padding(.horizontal, 6).padding(.vertical, 2)
