@@ -22,6 +22,16 @@ struct ContentView: View {
             .navigationTitle("PacketWise")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
+                #if DEBUG
+                ToolbarItem(placement: .topBarLeading) {
+                    NavigationLink {
+                        SpikeView(defaultGateway: model.interface.map { IPv4.string($0.network &+ 1) } ?? "")
+                    } label: {
+                        Image(systemName: "testtube.2")
+                    }
+                    .accessibilityLabel("Feasibility spike")
+                }
+                #endif
                 ToolbarItem(placement: .principal) {
                     Picker("View", selection: $mode) {
                         ForEach(Mode.allCases) { Text($0.rawValue).tag($0) }

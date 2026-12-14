@@ -14,6 +14,7 @@
 		AB0000000000000000000001 /* PacketCore in Frameworks */ = {isa = PBXBuildFile; productRef = AB0000000000000000000004 /* PacketCore */; };
 		AB0000000000000000000002 /* PacketNet in Frameworks */ = {isa = PBXBuildFile; productRef = AB0000000000000000000005 /* PacketNet */; };
 		AB000000000000000000000A /* PacketStore in Frameworks */ = {isa = PBXBuildFile; productRef = AB000000000000000000000B /* PacketStore */; };
+		AB000000000000000000000C /* SpikeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB000000000000000000000D /* SpikeView.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -25,6 +26,7 @@
 		AA0000000000000000000F06 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		AA0000000000000000000F07 /* PacketWise.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = PacketWise.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		AB0000000000000000000003 /* PacketEngine */ = {isa = PBXFileReference; lastKnownFileType = wrapper; name = PacketEngine; path = Packages/PacketEngine; sourceTree = "<group>"; };
+		AB000000000000000000000D /* SpikeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SpikeView.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -57,6 +59,7 @@
 				AA0000000000000000000F01 /* PacketWiseApp.swift */,
 				AA0000000000000000000F02 /* ContentView.swift */,
 				AA0000000000000000000F03 /* NetworkScanner.swift */,
+				AB000000000000000000000D /* SpikeView.swift */,
 				AA0000000000000000000F05 /* Assets.xcassets */,
 				AA0000000000000000000F06 /* Info.plist */,
 			);
@@ -148,6 +151,7 @@
 				AA0000000000000000000B01 /* PacketWiseApp.swift in Sources */,
 				AA0000000000000000000B02 /* ContentView.swift in Sources */,
 				AA0000000000000000000B03 /* NetworkScanner.swift in Sources */,
+				AB000000000000000000000C /* SpikeView.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
