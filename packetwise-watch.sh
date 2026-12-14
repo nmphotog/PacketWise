@@ -6,7 +6,8 @@
 # What it does: when the file .watch/request changes, it runs ONE fixed xcodebuild
 # command for the iOS Simulator and saves the output to .watch/full.log.
 # The request file is only a trigger. Its text is never executed; the single word
-# "test" in it means "build and run the unit tests", anything else means "build".
+# "test" in it means "build and run the unit tests", "core" means "run the
+# PacketEngine package tests on macOS", anything else means "build".
 #
 # What it does not do: no signing, no install on a device, no git, no deleting,
 # nothing outside this folder except its own build cache in ~/Library/Caches/PacketWiseWatch.
@@ -35,7 +36,16 @@ while true; do
             last="$stamp"
             word=$(head -c 16 "$REQ" | tr -cd 'a-z')
 
-            if [ "$word" = "test" ]; then
+            if [ "$word" = "core" ]; then
+                echo "$(date '+%H:%M:%S')  core tests started"
+                echo "running core $stamp" > "$STATUS"
+                ( cd Packages/PacketEngine && xcodebuild -scheme PacketEngine-Package \
+                    -destination "platform=macOS" -derivedDataPath "$DERIVED-core" test ) > "$LOG" 2>&1
+                code=$?
+                echo "done core exit=$code $stamp $(date '+%Y-%m-%d %H:%M:%S')" > "$STATUS"
+                echo "$(date '+%H:%M:%S')  core tests finished (exit $code)"
+                continue
+            elif [ "$word" = "test" ]; then
                 action="test"
                 dest="platform=iOS Simulator,name=iPhone 17,OS=latest"
             else
