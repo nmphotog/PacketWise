@@ -1,6 +1,6 @@
 # PacketWise — Data Model V1 and Core Engine
 
-Status: **Decisions 1–4 confirmed** (2026-12-14); #5 pending. Nothing here is built yet.
+Status: **All five decisions confirmed** (2026-12-14). Nothing here is built yet.
 Lessons applied from the TerraGlyph retrospective: decide the model before features,
 one engine for every screen, export contract and golden tests first, decide "data or display aid" per field.
 
@@ -112,4 +112,4 @@ ever read whole (show or export). As a blob it's one write, and still exact.
 2. **Local-only in V1.** Profiled network data is sensitive; any sync (iCloud or otherwise) is strictly opt-in, never a default. ✅
 3. **Politeness:** 32 connections / 100 pps / ports one host at a time; opt-in, clearly marked Lab mode raises the limits. ✅
 4. **Activity log:** one compressed log per run. ✅
-5. **Visit records:** *pending confirmation* — Site + run times for V1 (no separate Visit record), `runbookRunID` reserved.
+5. **Visit records:** Site + run times; no Visit record in V1. A "visit" is shown by grouping a site's runs by time, computed on screen, not stored. If a real Visit record is ever needed, it's a new entity plus one optional link: a lightweight migration. `runbookRunID` stays reserved. ✅
