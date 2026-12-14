@@ -16,6 +16,9 @@ final class PortsModel {
     struct Row: Identifiable {
         let port: UInt16
         var result: TCPProbeResult?
+        /// Set when the "refusal" was really a firewall's ICMP reject (code), not an RST.
+        var rejectCode: UInt8?
+        var isRejected: Bool { rejectCode != nil }
         var id: UInt16 { port }
     }
 
@@ -27,10 +30,17 @@ final class PortsModel {
         catch { return .failure(.empty) }
     }
 
-    var counts: (open: Int, closed: Int, filtered: Int, done: Int) {
-        var o = 0, c = 0, f = 0
-        for r in rows { switch r.result?.outcome { case .open?: o += 1; case .closed?: c += 1; case .filtered?: f += 1; case nil: break } }
-        return (o, c, f, o + c + f)
+    var counts: (open: Int, closed: Int, rejected: Int, filtered: Int, done: Int) {
+        var o = 0, c = 0, r = 0, f = 0
+        for row in rows {
+            switch row.result?.outcome {
+            case .open?: o += 1
+            case .closed?: if row.isRejected { r += 1 } else { c += 1 }
+            case .filtered?: f += 1
+            case nil: break
+            }
+        }
+        return (o, c, r, f, o + c + r + f)
     }
 
     func toggle() { isRunning ? stop() : start() }
@@ -46,6 +56,7 @@ final class PortsModel {
         let timeout = Duration.seconds(timeoutSeconds)
         let run = UUID()
         task = Task {
+            let watcher = await RejectWatcher.start(host: host)
             // One host, its ports in parallel under the Courier's limits.
             await withTaskGroup(of: (UInt16, TCPProbeResult?).self) { group in
                 for port in ports {
@@ -58,6 +69,15 @@ final class PortsModel {
                 }
                 for await (port, r) in group {
                     if let i = rows.firstIndex(where: { $0.port == port }) { rows[i].result = r }
+                }
+            }
+            // A firewall reject arrives as ICMP alongside the "refused"; give the last one a moment.
+            try? await Task.sleep(for: .milliseconds(150))
+            if let watcher {
+                for (port, code) in await watcher.stop() {
+                    if let i = rows.firstIndex(where: { $0.port == port }), rows[i].result?.outcome == .closed {
+                        rows[i].rejectCode = code
+                    }
                 }
             }
             if !Task.isCancelled { isRunning = false }
@@ -183,24 +203,31 @@ struct PortsView: View {
             HStack(spacing: 14) {
                 countLabel(c.open, "open", .green)
                 countLabel(c.closed, "closed", .secondary)
+                if c.rejected > 0 { countLabel(c.rejected, "rejected", .yellow) }
                 countLabel(c.filtered, "filtered", .orange)
                 Spacer()
                 if model.isRunning { Text("\(c.done)/\(model.rows.count)").font(.caption.monospaced()).foregroundStyle(.secondary) }
             }
-            ForEach(model.rows.filter { model.showClosed || $0.result?.outcome != .closed }) { row in
-                HStack {
+            ForEach(model.rows.filter { model.showClosed || $0.result?.outcome != .closed || $0.isRejected }) { row in
+                HStack(alignment: .firstTextBaseline) {
                     Text(verbatim: String(row.port)).font(.system(.body, design: .monospaced).weight(.semibold))
                         .frame(minWidth: 60, alignment: .leading)
-                    Text(PortList.service(row.port) ?? "").font(.footnote).foregroundStyle(.secondary)
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(PortList.service(row.port) ?? "").font(.footnote).foregroundStyle(.secondary)
+                        if let code = row.rejectCode {
+                            Text(verbatim: "firewall: \(RejectWatcher.reason(code))")
+                                .font(.caption2).foregroundStyle(.yellow)
+                        }
+                    }
                     Spacer()
                     if let r = row.result {
                         if let rtt = r.rtt {
                             Text(String(format: "%.0f ms", rtt.inMilliseconds))
                                 .font(.caption.monospaced()).foregroundStyle(.secondary)
                         }
-                        Text(r.outcome.rawValue)
+                        Text(row.isRejected ? "rejected" : r.outcome.rawValue)
                             .font(.footnote.weight(.semibold))
-                            .foregroundStyle(color(r.outcome))
+                            .foregroundStyle(row.isRejected ? Color.yellow : color(r.outcome))
                             .frame(minWidth: 64, alignment: .trailing)
                     } else {
                         ProgressView().controlSize(.small)

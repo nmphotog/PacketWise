@@ -54,3 +54,14 @@ private func collect(_ host: String, _ options: TraceOptions) async throws -> (S
     #expect(hops.first?.reachedDestination == true)
     #expect(hops.first?.probes.compactMap(\.rttMs).allSatisfy { $0 < 100 } == true)
 }
+
+/// An address nothing answers for runs every hop to the limit, then stops.
+@Test func traceSilentTargetStopsAtMaxHops() async throws {
+    var o = TraceOptions()
+    o.maxHops = 2
+    o.probesPerHop = 1
+    o.timeout = .milliseconds(200)
+    let (_, hops) = try await collect("192.0.2.1", o)
+    #expect(hops.count == 2)
+    #expect(hops.allSatisfy { !$0.reachedDestination })
+}

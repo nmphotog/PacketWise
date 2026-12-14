@@ -211,6 +211,7 @@ public enum Traceroute {
         case .udp:
             var b: UInt8 = 0
             if recv(fd, &b, 1, MSG_DONTWAIT) < 0, errno == ECONNREFUSED {
+                usleep(30_000)   // an ICMP reject is recorded by the listener; prefer its detail
                 book.resolve(key, at: at) { .destination(address: book.target, rttMs: $0, detail: "port unreachable") }
             }
         case .tcp:
@@ -222,6 +223,9 @@ public enum Traceroute {
             if err == 0 {
                 book.resolve(key, at: at) { .destination(address: book.target, rttMs: $0, detail: "SYN-ACK (open)") }
             } else if err == ECONNREFUSED {
+                // iOS reports a firewall's ICMP reject as "refused" too. The listener records the
+                // ICMP with its code; wait a moment so it wins, and only call it RST if it doesn't.
+                usleep(30_000)
                 book.resolve(key, at: at) { .destination(address: book.target, rttMs: $0, detail: "RST (closed)") }
             }
             // EHOSTUNREACH etc.: a router answered; the ICMP listener has its address.
