@@ -60,7 +60,7 @@ enum ToolID: String, CaseIterable, Identifiable, Hashable {
     }
 
     /// Built and usable today; the rest show a "coming" screen.
-    var isAvailable: Bool { self == .discover }
+    var isAvailable: Bool { self == .discover || self == .ping }
 
     static let diagnose: [ToolID] = [.discover, .ping, .trace, .ports, .dns, .identify]
     static let inspect: [ToolID] = [.tls, .whois, .subnet]
@@ -92,6 +92,7 @@ struct ToolsHome: View {
             .navigationDestination(for: ToolID.self) { tool in
                 switch tool {
                 case .discover: DiscoverView()
+                case .ping: PingView(defaultTarget: snapshot.gateways.first ?? "")
                 default: ComingSoonView(tool: tool)
                 }
             }
