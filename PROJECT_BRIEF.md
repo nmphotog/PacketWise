@@ -29,7 +29,7 @@ Formerly NetMapper Air (renamed 2026-12-14 to avoid confusion with Nmap, "the Ne
 - [x] Rename to PacketWise; bundle ID `com.epiglyph.PacketWise` (2026-12-14)
 - [x] Minimum iOS 26 (2026-12-14): same devices as iOS 27 (iPhone 11 / SE 2nd gen and newer); one Liquid Glass design, no version branches
 - [x] Swift 6 language mode, strict concurrency (2026-12-14); builds with zero warnings
-- [ ] Tools-based app structure
+- [ ] Tools-based app structure. **Home screen = direction A, "Toolbox"** (2026-12-14): current-network card on top, tool grid below, tabs Tools / Sites / History / Calcs. Mirrors TerraGlyph's dashboard. Direction B (network health) becomes the network card's detail view; direction C (job runbook) lives under Sites. Mockups: claude.ai design canvas "PacketWise UI directions".
 - [ ] Appearance (light/dark/system) and text-size settings
 - [x] Courier: app-wide politeness, per-run activity log, queue time excluded from latency (2026-12-14)
 - [ ] Apply for Apple's multicast networking entitlement (long lead time)
@@ -73,6 +73,8 @@ Formerly NetMapper Air (renamed 2026-12-14 to avoid confusion with Nmap, "the Ne
 - SSDP/UPnP discovery and Wake-on-LAN (multicast entitlement)
 - SNMP sysName/sysDescr
 - iperf3 client
+
+- **SSO trace (SAML and OIDC)** in an in-app browser: decode redirect and POST bindings (POST via an injected script that reads the auto-submitted form; spike first), show issuer, destination, audience, InResponseTo, NotBefore/NotOnOrAfter vs device clock, which parts are signed, signing certificate (shared with the TLS inspector), encrypted-assertion presence; OIDC `id_token` claims. Signature verification later. Limits: only flows run in our browser. Assertions are bearer credentials full of personal data: never stored or exported by default, redacted on screen until revealed, saving is opt-in.
 
 ### IPv6 (woven through every phase)
 - Link-local, global and temporary addresses with prefixes
