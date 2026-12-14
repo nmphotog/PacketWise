@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 import PacketCore
 import PacketNet
 
@@ -307,4 +308,56 @@ struct ClearButtonCorner: ViewModifier {
 extension View {
     func clearButton(_ text: Binding<String>) -> some View { modifier(ClearButton(text: text)) }
     func clearButtonCorner(_ text: Binding<String>) -> some View { modifier(ClearButtonCorner(text: text)) }
+}
+
+// MARK: - Run button and keyboard
+
+/// Hides the keyboard wherever it is.
+@MainActor func hideKeyboard() {
+    UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+}
+
+/// The tools' bottom button: a centered capsule sized to its label, not the full width. Running
+/// a tool also hides the keyboard so the results are in view.
+struct ActionButton: View {
+    let title: String
+    var isStop = false
+    var disabled = false
+    let action: () -> Void
+
+    var body: some View {
+        Button {
+            hideKeyboard()
+            action()
+        } label: {
+            Text(title)
+                .font(.headline)
+                .padding(.horizontal, 32)
+                .frame(minWidth: 180, minHeight: 50)
+        }
+        .buttonStyle(.borderedProminent)
+        .buttonBorderShape(.capsule)
+        .tint(isStop ? .red : .accentColor)
+        .disabled(disabled)
+        .frame(maxWidth: .infinity)
+        .padding(.bottom, 8)
+    }
+}
+
+/// A "hide keyboard" key above the keyboard, for screens with text fields.
+struct KeyboardDone: ViewModifier {
+    func body(content: Content) -> some View {
+        content.toolbar {
+            ToolbarItemGroup(placement: .keyboard) {
+                Spacer()
+                Button { hideKeyboard() } label: {
+                    Label("Hide keyboard", systemImage: "keyboard.chevron.compact.down")
+                }
+            }
+        }
+    }
+}
+
+extension View {
+    func keyboardDone() -> some View { modifier(KeyboardDone()) }
 }

@@ -29,6 +29,7 @@ struct CalcsView: View {
             .background(Color(.systemGroupedBackground))
             .navigationTitle("Calcs")
             .scrollDismissesKeyboard(.interactively)
+            .keyboardDone()
         }
     }
 }
@@ -39,6 +40,7 @@ struct SubnetCalcScreen: View {
         ScrollView { SubnetCalc().padding(16) }
             .background(Color(.systemGroupedBackground))
             .navigationTitle("Subnet")
+            .keyboardDone()
             .navigationBarTitleDisplayMode(.inline)
             .scrollDismissesKeyboard(.interactively)
     }

@@ -95,15 +95,10 @@ struct DNSView: View {
         .navigationBarTitleDisplayMode(.inline)
         .scrollDismissesKeyboard(.interactively)
         .safeAreaInset(edge: .bottom) {
-            Button(action: model.run) {
-                Text(model.isRunning ? "Looking up…" : "Look up")
-                    .font(.headline).frame(maxWidth: .infinity, minHeight: 50)
-            }
-            .buttonStyle(.borderedProminent)
-            .buttonBorderShape(.capsule)
-            .disabled(model.isRunning || model.selectedServers.isEmpty)
-            .padding(.horizontal, 16).padding(.bottom, 8)
+            ActionButton(title: model.isRunning ? "Looking up…" : "Look up",
+                         disabled: model.isRunning || model.selectedServers.isEmpty, action: model.run)
         }
+        .keyboardDone()
     }
 
     private var setup: some View {

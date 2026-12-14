@@ -61,17 +61,11 @@ struct PingView: View {
         .navigationTitle("Ping")
         .navigationBarTitleDisplayMode(.inline)
         .safeAreaInset(edge: .bottom) {
-            Button(action: model.toggle) {
-                Text(model.isRunning ? "Stop" : "Start")
-                    .font(.headline)
-                    .frame(maxWidth: .infinity, minHeight: 50)
-            }
-            .buttonStyle(.borderedProminent)
-            .buttonBorderShape(.capsule)
-            .disabled(model.target.isEmpty)
-            .padding(.horizontal, 16)
-            .padding(.bottom, 8)
+            ActionButton(title: model.isRunning ? "Stop" : "Start", isStop: model.isRunning,
+                         disabled: model.target.isEmpty, action: model.toggle)
         }
+        .scrollDismissesKeyboard(.interactively)
+        .keyboardDone()
         .onDisappear { model.stop() }
     }
 

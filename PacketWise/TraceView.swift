@@ -75,16 +75,11 @@ struct TraceView: View {
         .scrollDismissesKeyboard(.interactively)
         .onDisappear { model.stop() }
         .safeAreaInset(edge: .bottom) {
-            Button(action: model.toggle) {
-                Text(model.isRunning ? "Stop" : (model.hops.isEmpty ? "Trace" : "Trace again"))
-                    .font(.headline).frame(maxWidth: .infinity, minHeight: 50)
-            }
-            .buttonStyle(.borderedProminent)
-            .buttonBorderShape(.capsule)
-            .tint(model.isRunning ? .red : .accentColor)
-            .disabled(model.target.trimmingCharacters(in: .whitespaces).isEmpty)
-            .padding(.horizontal, 16).padding(.bottom, 8)
+            ActionButton(title: model.isRunning ? "Stop" : (model.hops.isEmpty ? "Trace" : "Trace again"),
+                         isStop: model.isRunning,
+                         disabled: model.target.trimmingCharacters(in: .whitespaces).isEmpty, action: model.toggle)
         }
+        .keyboardDone()
     }
 
     // MARK: Setup

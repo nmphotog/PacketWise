@@ -105,16 +105,10 @@ struct PortsView: View {
         .scrollDismissesKeyboard(.interactively)
         .onDisappear { model.stop() }
         .safeAreaInset(edge: .bottom) {
-            Button(action: model.toggle) {
-                Text(model.isRunning ? "Stop" : "Check ports")
-                    .font(.headline).frame(maxWidth: .infinity, minHeight: 50)
-            }
-            .buttonStyle(.borderedProminent)
-            .buttonBorderShape(.capsule)
-            .tint(model.isRunning ? .red : .accentColor)
-            .disabled(!model.isRunning && !canStart)
-            .padding(.horizontal, 16).padding(.bottom, 8)
+            ActionButton(title: model.isRunning ? "Stop" : "Check ports", isStop: model.isRunning,
+                         disabled: !model.isRunning && !canStart, action: model.toggle)
         }
+        .keyboardDone()
     }
 
     private var canStart: Bool {
