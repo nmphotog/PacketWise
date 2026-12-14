@@ -11,6 +11,8 @@
 		AA0000000000000000000B02 /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000F02 /* ContentView.swift */; };
 		AA0000000000000000000B03 /* NetworkScanner.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000F03 /* NetworkScanner.swift */; };
 		AA0000000000000000000B05 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000F05 /* Assets.xcassets */; };
+		AB0000000000000000000001 /* PacketCore in Frameworks */ = {isa = PBXBuildFile; productRef = AB0000000000000000000004 /* PacketCore */; };
+		AB0000000000000000000002 /* PacketNet in Frameworks */ = {isa = PBXBuildFile; productRef = AB0000000000000000000005 /* PacketNet */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -20,6 +22,7 @@
 		AA0000000000000000000F05 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		AA0000000000000000000F06 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		AA0000000000000000000F07 /* PacketWise.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = PacketWise.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		AB0000000000000000000003 /* PacketEngine */ = {isa = PBXFileReference; lastKnownFileType = wrapper; name = PacketEngine; path = Packages/PacketEngine; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -27,6 +30,8 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				AB0000000000000000000001 /* PacketCore in Frameworks */,
+				AB0000000000000000000002 /* PacketNet in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -36,6 +41,7 @@
 		AA0000000000000000000D01 = {
 			isa = PBXGroup;
 			children = (
+				AB0000000000000000000003 /* PacketEngine */,
 				AA0000000000000000000D02 /* PacketWise */,
 				AA0000000000000000000D03 /* Products */,
 			);
@@ -77,6 +83,10 @@
 			dependencies = (
 			);
 			name = PacketWise;
+			packageProductDependencies = (
+				AB0000000000000000000004 /* PacketCore */,
+				AB0000000000000000000005 /* PacketNet */,
+			);
 			productName = PacketWise;
 			productReference = AA0000000000000000000F07 /* PacketWise.app */;
 			productType = "com.apple.product-type.application";
@@ -259,6 +269,17 @@
 			defaultConfigurationName = Release;
 		};
 /* End XCConfigurationList section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		AB0000000000000000000004 /* PacketCore */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = PacketCore;
+		};
+		AB0000000000000000000005 /* PacketNet */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = PacketNet;
+		};
+/* End XCSwiftPackageProductDependency section */
 	};
 	rootObject = AA0000000000000000000801 /* Project object */;
 }

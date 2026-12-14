@@ -1,5 +1,6 @@
 import SwiftUI
 import UIKit
+import PacketCore
 
 struct ContentView: View {
     @StateObject private var model = ScannerModel()
