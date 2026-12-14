@@ -1,7 +1,7 @@
 import SwiftUI
 
 @main
-struct NetMapperAirApp: App {
+struct PacketWiseApp: App {
     var body: some Scene {
         WindowGroup {
             ContentView()

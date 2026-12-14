@@ -3,6 +3,6 @@
 <plist version="1.0">
 <dict>
 	<key>NSLocalNetworkUsageDescription</key>
-	<string>NetMapper Air scans your local Wi-Fi network to find devices and show their IP addresses.</string>
+	<string>PacketWise scans your local Wi-Fi network to find devices and show their IP addresses.</string>
 </dict>
 </plist>

@@ -18,7 +18,7 @@ struct ContentView: View {
                 content
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
-            .navigationTitle("NetMapper Air")
+            .navigationTitle("PacketWise")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .principal) {
