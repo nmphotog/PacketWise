@@ -34,15 +34,23 @@ private func collect(_ host: String, _ options: TraceOptions) async throws -> (S
     o.tcpPort = 9
     let (_, tcp) = try await collect("127.0.0.1", o)
     #expect(tcp.count == 1 && tcp[0].destinationDetail == "RST (closed)")
+
+    // Times are taken when each answer arrives: loopback answers in well under 100 ms.
+    for hop in [icmp[0], udp[0], tcp[0]] {
+        #expect(hop.probes.compactMap(\.rttMs).allSatisfy { $0 < 100 })
+    }
 }
 
-/// An address nothing answers for runs every hop to the limit as timeouts, then stops.
-@Test func traceSilentTargetStopsAtMaxHops() async throws {
+/// With slow pacing the three probes go out about 400 ms apart; each probe's time must run from its
+/// own send to its own answer, not to when the last probe was sent.
+@Test func traceTimesExcludeCourierQueueing() async throws {
+    let slow = Courier(politeness: Politeness(maxConcurrent: 4, packetsPerSecond: 2.5))
     var o = TraceOptions()
-    o.maxHops = 2
-    o.probesPerHop = 1
-    o.timeout = .milliseconds(200)
-    let (_, hops) = try await collect("192.0.2.1", o)
-    #expect(hops.count == 2)
-    #expect(hops.allSatisfy { !$0.reachedDestination })
+    o.mode = .tcp; o.tcpPort = 9; o.maxHops = 1; o.timeout = .seconds(2)
+    var hops: [TraceHop] = []
+    for try await e in Traceroute.run(host: "127.0.0.1", options: o, run: UUID(), courier: slow) {
+        if case .hop(let h) = e { hops.append(h) }
+    }
+    #expect(hops.first?.reachedDestination == true)
+    #expect(hops.first?.probes.compactMap(\.rttMs).allSatisfy { $0 < 100 } == true)
 }

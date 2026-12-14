@@ -73,12 +73,17 @@ public enum TraceEvent: Sendable, Equatable {
 public enum Traceroute {
 
     public static func run(host: String, options: TraceOptions, run: UUID = UUID()) -> AsyncThrowingStream<TraceEvent, Error> {
+        self.run(host: host, options: options, run: run, courier: .shared)
+    }
+
+    /// Tests pass their own Courier to control pacing.
+    static func run(host: String, options: TraceOptions, run: UUID, courier: Courier) -> AsyncThrowingStream<TraceEvent, Error> {
         AsyncThrowingStream { continuation in
             let task = Task {
                 do {
                     let target = try await ICMPPing.resolveIPv4(host)
                     continuation.yield(.resolved(target))
-                    try await trace(target, options: options, run: run) { continuation.yield(.hop($0)) }
+                    try await trace(target, options: options, run: run, courier: courier) { continuation.yield(.hop($0)) }
                     continuation.finish()
                 } catch {
                     continuation.finish(throwing: error)
@@ -88,7 +93,7 @@ public enum Traceroute {
         }
     }
 
-    private static func trace(_ target: String, options: TraceOptions, run: UUID,
+    private static func trace(_ target: String, options: TraceOptions, run: UUID, courier: Courier,
                               emit: (TraceHop) -> Void) async throws {
         guard let targetValue = IPv4Address.parse(target) else { throw PingError.cannotResolve(target) }
         let listener = try ICMPSocket(ttl: nil, dontFragment: false)
@@ -104,11 +109,10 @@ public enum Traceroute {
             for ttl in max(1, options.firstHop)...max(options.firstHop, options.maxHops) {
                 try Task.checkCancellation()
                 var keys: [ProbeKey] = []
-                var sockets: [(ProbeKey, Int32)] = []
                 for _ in 0..<max(1, options.probesPerHop) {
                     counter += 1
                     let n = counter
-                    let probe: (ProbeKey, Int32?)? = try await Courier.shared.send(
+                    let probe: (ProbeKey, Int32?)? = try await courier.send(
                         ActivityEntry(proto: options.mode == .icmp ? .icmp : (options.mode == .udp ? .udp : .tcp),
                                       destination: target,
                                       port: options.mode == .tcp ? options.tcpPort : (options.mode == .udp ? options.udpBasePort &+ UInt16(truncatingIfNeeded: n - 1) : nil),
@@ -117,17 +121,17 @@ public enum Traceroute {
                     }
                     guard let probe else { continue }
                     keys.append(probe.0)
-                    if let fd = probe.1 { sockets.append((probe.0, fd)) }
+                    // Each UDP/TCP probe socket gets its own watcher from the moment it's sent, so its
+                    // answer is timed when it arrives, not when we get round to looking.
+                    if let fd = probe.1 { watch(fd, key: probe.0, mode: options.mode, timeout: options.timeout, book: book) }
                 }
 
-                // Wait for answers: the listener records ICMP; our own sockets report SYN-ACK, RST and port unreachable.
+                // Wait for answers: the listener records ICMP; the watchers record SYN-ACK, RST and port unreachable.
                 let deadline = clock.now + options.timeout
                 while clock.now < deadline {
-                    for (key, fd) in sockets { check(fd, key: key, mode: options.mode, book: book, at: clock.now) }
                     if keys.allSatisfy({ book.outcome($0) != nil }) { break }
                     try await Task.sleep(for: .milliseconds(10))
                 }
-                for (_, fd) in sockets { closeQuietly(fd) }
 
                 let hop = TraceHop(ttl: ttl, probes: keys.map { book.outcome($0) ?? .timeout })
                 emit(hop)
@@ -182,6 +186,23 @@ public enum Traceroute {
         }
     }
 
+    /// Blocks on the probe's socket in the background until it answers or times out, records the
+    /// answer at the moment it arrives, then closes the socket.
+    private static func watch(_ fd: Int32, key: ProbeKey, mode: TraceMode, timeout: Duration, book: TraceBook) {
+        DispatchQueue.global(qos: .userInitiated).async {
+            let clock = ContinuousClock()
+            let end = clock.now + timeout
+            while clock.now < end, book.outcome(key) == nil, !book.isStopped {
+                var pfd = pollfd(fd: fd, events: Int16(mode == .tcp ? POLLOUT : POLLIN), revents: 0)
+                let ready = poll(&pfd, 1, min(50, (end - clock.now).pollMilliseconds))
+                guard ready > 0 else { continue }
+                check(fd, key: key, mode: mode, book: book, at: clock.now)
+                if mode == .tcp { break }   // writable means the connect finished, one way or another
+            }
+            close(fd)
+        }
+    }
+
     /// The probe's own socket: TCP connected (SYN-ACK) or refused (RST); UDP port unreachable.
     private static func check(_ fd: Int32, key: ProbeKey, mode: TraceMode, book: TraceBook, at: ContinuousClock.Instant) {
         guard book.outcome(key) == nil else { return }
@@ -220,7 +241,6 @@ public enum Traceroute {
         return rc == 0 && port != 0 ? port : nil
     }
 
-    private static func closeQuietly(_ fd: Int32) { close(fd) }
 }
 
 enum ProbeKey: Hashable, Sendable {
