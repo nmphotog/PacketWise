@@ -1,6 +1,6 @@
 # PacketWise — Data Model V1 and Core Engine
 
-Status: **Draft for review** (2026-12-14). Nothing here is built yet.
+Status: **Decisions 1–4 confirmed** (2026-12-14); #5 pending. Nothing here is built yet.
 Lessons applied from the TerraGlyph retrospective: decide the model before features,
 one engine for every screen, export contract and golden tests first, decide "data or display aid" per field.
 
@@ -27,7 +27,7 @@ Every probe asks the Courier for permission before it sends anything. The Courie
 3. **Starts the clock:** a probe's timer starts when the Courier releases it, not when it was queued. That fixes today's 170–300 ms LAN latency bug at the root.
 4. **Cancels cleanly:** Stop cancels the task tree; nothing queued gets sent after Stop.
 
-Proposed defaults (to confirm): 32 concurrent connections, 100 packets/s, port checks one host at a time.
+Defaults (confirmed 2026-12-14): 32 concurrent connections, 100 packets/s, port checks one host at a time.
 A "Lab mode" switch can raise the limits, off by default and visibly marked when on.
 
 ## 2a. One probe spec for every tool
@@ -106,10 +106,10 @@ ever read whole (show or export). As a blob it's one write, and still exact.
 - Courier: politeness limits and log completeness, with a fake transport.
 - Store: V1 fixture database kept in the repo for every future migration test.
 
-## Open decisions (owner)
+## Decisions (owner, 2026-12-14)
 
-1. **SwiftData** (built in, versioned schemas) vs SQLite via a package. Recommend SwiftData.
-2. **Local-only storage in V1**, exports as the way out; iCloud sync later if ever. Recommend local-only.
-3. **Politeness defaults:** 32 connections / 100 pps / ports one host at a time, plus Lab mode?
-4. **Activity log** as a per-run blob (recommended) vs individual rows.
-5. Is a **Visit** (one trip to a site) worth its own record, or are Site + run times enough? Recommend Site + times for V1, with `runbookRunID` already reserved.
+1. **SwiftData.** ✅
+2. **Local-only in V1.** Profiled network data is sensitive; any sync (iCloud or otherwise) is strictly opt-in, never a default. ✅
+3. **Politeness:** 32 connections / 100 pps / ports one host at a time; opt-in, clearly marked Lab mode raises the limits. ✅
+4. **Activity log:** one compressed log per run. ✅
+5. **Visit records:** *pending confirmation* — Site + run times for V1 (no separate Visit record), `runbookRunID` reserved.
