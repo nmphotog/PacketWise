@@ -208,7 +208,7 @@ struct TraceView: View {
                     Text(verbatim: a).font(.system(.subheadline, design: .monospaced)).foregroundStyle(tint)
                         .textSelection(.enabled)
                     if let n = model.names[a], !n.isEmpty {
-                        Text(verbatim: n).font(.caption).foregroundStyle(.secondary).lineLimit(2)
+                        Text(verbatim: Self.breakAtDots(n)).font(.caption).foregroundStyle(.secondary).lineLimit(3)
                     }
                 }
                 if let d = hop.destinationDetail {
@@ -231,6 +231,12 @@ struct TraceView: View {
     private func unreachableCode(_ hop: TraceHop) -> UInt8? {
         for p in hop.probes { if case let .unreachable(_, _, c) = p { return c } }
         return nil
+    }
+
+    /// Long router names wrap at their dots instead of being hyphenated mid-label
+    /// ("char-ter.com"): a zero-width space after each dot gives the line breaker a better place.
+    static func breakAtDots(_ name: String) -> String {
+        name.replacingOccurrences(of: ".", with: ".\u{200B}")
     }
 
     static func unreachableText(_ code: UInt8) -> String {
