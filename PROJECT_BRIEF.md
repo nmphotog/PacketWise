@@ -31,17 +31,20 @@ Formerly NetMapper Air (renamed 2026-12-14 to avoid confusion with Nmap, "the Ne
 - [x] Swift 6 language mode, strict concurrency (2026-12-14); builds with zero warnings
 - [ ] Tools-based app structure
 - [ ] Appearance (light/dark/system) and text-size settings
+- [x] Courier: app-wide politeness, per-run activity log, queue time excluded from latency (2026-12-14)
 - [ ] Apply for Apple's multicast networking entitlement (long lead time)
 - [ ] **Feasibility spike** on a real device (before Phase 1): `IP_RECVTTL` on ICMP and UDP replies; TCP-mode traceroute via TTL on a connecting socket; ICMP port-unreachable for UDP probes; DF bit; DSCP marking. Results decide which probe controls ship; anything iOS can't do is greyed out with a one-line reason.
 
 ### Phase 1 — Daily drivers
 - **Discovery 2.0:** Bonjour names/types, ICMP sweep, NetBIOS names, "new since last scan" diff
+  - **First requirement (device test 2026-12-14):** a cold first scan must not miss hosts. Through the Courier on a real iPhone over Wi-Fi, the cold scan found 13/20 devices; an immediate warm rescan found 20/20 (Simulator on wired Mac: 20/20). Cause: first-contact delay (ARP + Wi-Fi radio) pushes some first replies past the 1 s timeout. Scan time 80–90 s at standard politeness (~2,400 probes), because silent addresses hold a permit for the full timeout.
+  - Planned fix: a warm-up pass (one cheap packet per address, e.g. the ICMP sweep), then the real probes with short timeouts. Measure against the baseline above: 13/20 cold, 20/20 warm, 80–90 s.
 - **Ping:** continuous, loss/jitter graphs, don't-fragment option for MTU testing
 - **Ports:** polite, single host, presets or custom list, rate-limited
 - **DNS:** any record type, any resolver, side-by-side resolver comparison
 - **Interface info:** IP, mask, gateway, DNS servers, public IP and ASN
 - **Calculators (offline):** subnet calculator with binary view, **route summarization** (tightest summary, aggregate set, over-coverage warning), VLSM planner — all IPv4 and IPv6
-- Known bug: LAN latency reads 170–300 ms; the timer includes queue wait. Fixed by real ICMP ping.
+- ~~Known bug: LAN latency reads 170–300 ms~~ Fixed 2026-12-14 by the Courier (timer starts after release): device and Simulator now read 1–14 ms on the LAN.
 
 ### Phase 2 — Deeper tools
 - **Route (traceroute):** prototype first to confirm feasibility on iOS
