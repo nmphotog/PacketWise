@@ -95,9 +95,9 @@ public enum ICMPPing {
 
 /// One ICMP datagram socket; all blocking calls run on its own serial queue.
 final class ICMPSocket: @unchecked Sendable {
-    private let fd: Int32
+    let fd: Int32
     private let queue = DispatchQueue(label: "packetwise.icmp")
-    private let identifier = UInt16(truncatingIfNeeded: getpid())
+    let identifier = UInt16(truncatingIfNeeded: getpid())
 
     init(ttl: Int?, dontFragment: Bool) throws {
         fd = socket(AF_INET, SOCK_DGRAM, IPPROTO_ICMP)
@@ -168,7 +168,7 @@ final class ICMPSocket: @unchecked Sendable {
         return fail("timeout")
     }
 
-    private static func text(_ a: in_addr) -> String {
+    static func text(_ a: in_addr) -> String {
         var a = a
         var text = [CChar](repeating: 0, count: Int(INET_ADDRSTRLEN))
         inet_ntop(AF_INET, &a, &text, socklen_t(text.count))

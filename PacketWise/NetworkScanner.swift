@@ -132,10 +132,26 @@ final class ScannerModel: ObservableObject {
         hosts = [DiscoveredHost(address: iface.address, hostname: UIDevice.current.name,
                                 isThisDevice: true, deviceSymbol: selfSymbol)]
 
-        let targets = Array(first...last).filter { $0 != iface.address }
-        status = "Scanning \(targets.count) addresses…"
+        let allTargets = Array(first...last).filter { $0 != iface.address }
         let runID = UUID()
         let started = ContinuousClock.now
+
+        // Pass 1 (warm-up): one ICMP echo per address. Finds ping-answering hosts fast,
+        // and wakes ARP and the Wi-Fi radio so pass 2's first contact isn't slow.
+        status = "Sweeping \(allTargets.count) addresses (ICMP)…"
+        let hits = (try? await ICMPSweep.run(targets: allTargets.map(IPv4.string), run: runID)) ?? []
+        for h in hits {
+            if let a = Self.parseIPv4(h.address) { add(a, latency: h.rttMs) }
+        }
+        let icmpTime = ContinuousClock.now - started
+        progress = 0.25
+
+        // Pass 2: TCP probes, only for addresses that stayed silent.
+        let answered = Set(hits.compactMap { Self.parseIPv4($0.address) })
+        let targets = allTargets.filter { !answered.contains($0) }
+        status = "Probing \(targets.count) silent addresses (TCP)…"
+        let tcpStarted = ContinuousClock.now
+        let foundByICMP = hits.count
         var done = 0
 
         await withTaskGroup(of: (UInt32, Double?).self) { group in
@@ -146,7 +162,7 @@ final class ScannerModel: ObservableObject {
             }
             while let result = await group.next() {
                 done += 1
-                progress = Double(done) / Double(targets.count)
+                progress = 0.25 + 0.75 * Double(done) / Double(max(targets.count, 1))
                 if let latency = result.1 { add(result.0, latency: latency) }
                 if Task.isCancelled { continue } // drain without adding more work
                 if let t = it.next() {
@@ -158,7 +174,9 @@ final class ScannerModel: ObservableObject {
         // Instrumentation: how many probes the Courier actually let out, and how long the sweep took.
         let probesSent = await Courier.shared.takeLog(for: runID).count
         let sweep = ContinuousClock.now - started
-        let sweepText = String(format: "%.1f s", Double(sweep.components.seconds) + Double(sweep.components.attoseconds) / 1e18)
+        let tcpTime = ContinuousClock.now - tcpStarted
+        let foundByTCP = hosts.count - 1 - foundByICMP
+        let sweepText = "\(Self.secs(sweep)) (ICMP \(foundByICMP) in \(Self.secs(icmpTime)), TCP \(foundByTCP) more in \(Self.secs(tcpTime)))"
 
         status = "Resolving names…"
         let addresses = hosts.filter { $0.hostname == nil }.map(\.address)
@@ -180,6 +198,16 @@ final class ScannerModel: ObservableObject {
             let summary = "Found \(hosts.count) device\(hosts.count == 1 ? "" : "s") on \(iface.cidr) · \(probesSent) probes in \(sweepText)"
             status = (Task.isCancelled ? "Stopped. " : "") + summary
         }
+    }
+
+    private static func secs(_ d: Duration) -> String {
+        String(format: "%.1f s", Double(d.components.seconds) + Double(d.components.attoseconds) / 1e18)
+    }
+
+    private static func parseIPv4(_ text: String) -> UInt32? {
+        let parts = text.split(separator: ".").compactMap { UInt32($0) }
+        guard parts.count == 4, parts.allSatisfy({ $0 < 256 }) else { return nil }
+        return parts[0] << 24 | parts[1] << 16 | parts[2] << 8 | parts[3]
     }
 
     private func add(_ ip: UInt32, latency: Double) {

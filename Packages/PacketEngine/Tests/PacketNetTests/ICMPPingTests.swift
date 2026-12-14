@@ -20,3 +20,12 @@ import Testing
     #expect(try await ICMPPing.resolveIPv4("192.0.2.1") == "192.0.2.1")
     #expect(try await ICMPPing.resolveIPv4("localhost") == "127.0.0.1")
 }
+
+@Test func sweepFindsLoopbackAndIgnoresSilence() async throws {
+    let run = UUID()
+    // 192.0.2.x is TEST-NET-1: nothing answers there.
+    let hits = try await ICMPSweep.run(targets: ["127.0.0.1", "192.0.2.77"], timeout: .milliseconds(500), run: run)
+    #expect(hits.map(\.address) == ["127.0.0.1"])
+    #expect((hits.first?.rttMs ?? 99) < 50)
+    #expect(await Courier.shared.takeLog(for: run).count == 2)
+}
