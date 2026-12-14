@@ -27,7 +27,7 @@ Formerly NetMapper Air (renamed 2026-12-14 to avoid confusion with Nmap, "the Ne
 ### Phase 0 — Foundation
 - [x] Rename to PacketWise; bundle ID `com.epiglyph.PacketWise` (2026-12-14)
 - [x] Minimum iOS 26 (2026-12-14): same devices as iOS 27 (iPhone 11 / SE 2nd gen and newer); one Liquid Glass design, no version branches
-- [ ] **Proposed:** Swift 6 language mode, strict concurrency
+- [x] Swift 6 language mode, strict concurrency (2026-12-14); builds with zero warnings
 - [ ] Tools-based app structure
 - [ ] Appearance (light/dark/system) and text-size settings
 - [ ] Apply for Apple's multicast networking entitlement (long lead time)

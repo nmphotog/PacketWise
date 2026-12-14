@@ -112,7 +112,7 @@ enum Prober {
                                     port: NWEndpoint.Port(rawValue: port)!,
                                     using: params)
 
-            let finish: (Bool) -> Void = { alive in
+            let finish: @Sendable (Bool) -> Void = { alive in
                 guard once.claim() else { return }
                 conn.stateUpdateHandler = nil
                 conn.cancel()
