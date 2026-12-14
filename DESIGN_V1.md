@@ -16,7 +16,7 @@ Three layers, two of them as a local Swift package so a future Mac app reuses th
 | **PacketNet** (package) | probes (TCP, ICMP, UDP, DNS, TLS), the **Courier**, interface info | PacketCore, Network, Darwin | simulator + device |
 | **App** | SwiftUI screens, SwiftData store, exports | both | simulator + device |
 
-Rule: no SwiftUI or SwiftData in the package. No socket code in the app target.
+Rule: no SwiftUI in the package. SwiftData lives only in **PacketStore** (a third package module, 2026-12-14), so the schema, store loader and migration tests are shared with a future Mac app and run on macOS in seconds. No socket code in the app target.
 
 ## 2. The Courier: every packet goes through one door
 

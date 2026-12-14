@@ -2,9 +2,9 @@ import Foundation
 import SwiftData
 
 /// Something the user must be told about the saved data, shown once at launch.
-struct StoreNotice: Identifiable {
-    let id = UUID()
-    let message: String
+public struct StoreNotice: Identifiable, Sendable {
+    public let id = UUID()
+    public let message: String
 }
 
 /// Opens the PacketWise database. It never deletes it.
@@ -13,12 +13,23 @@ struct StoreNotice: Identifiable {
 /// 2. If that fails, move the store and its -wal/-shm files into a dated
 ///    "Unreadable …" folder beside it, start a fresh store, and say so.
 /// 3. If even that fails, run in memory so the tools still work, and say so.
-enum StoreLoader {
-    static let fileName = "PacketWise.store"
+public enum StoreLoader {
+    public static let fileName = "PacketWise.store"
 
-    static func load() -> (container: ModelContainer, notice: StoreNotice?) {
+    /// The app's store in Application Support.
+    public static func load() -> (container: ModelContainer, notice: StoreNotice?) {
         do {
-            let url = try storeURL()
+            return load(at: try storeURL())
+        } catch {
+            return (inMemory(), StoreNotice(message:
+                "PacketWise couldn't create its data store, so nothing will be saved this session. "
+                + "Details: \(error.localizedDescription)"))
+        }
+    }
+
+    /// Any store file (tests use a temporary one).
+    public static func load(at url: URL) -> (container: ModelContainer, notice: StoreNotice?) {
+        do {
             do {
                 return (try open(at: url), nil)
             } catch {
@@ -36,7 +47,7 @@ enum StoreLoader {
         }
     }
 
-    static func storeURL() throws -> URL {
+    public static func storeURL() throws -> URL {
         let fm = FileManager.default
         let base = try fm.url(for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true)
         let dir = base.appendingPathComponent("PacketWise", isDirectory: true)
@@ -44,14 +55,14 @@ enum StoreLoader {
         return dir.appendingPathComponent(fileName)
     }
 
-    static func open(at url: URL) throws -> ModelContainer {
+    public static func open(at url: URL) throws -> ModelContainer {
         let schema = Schema(versionedSchema: PacketWiseSchemaV1.self)
         let config = ModelConfiguration(schema: schema, url: url, cloudKitDatabase: .none)
         return try ModelContainer(for: schema, migrationPlan: PacketWiseMigrationPlan.self, configurations: config)
     }
 
     /// Moves the store and its -wal/-shm siblings into a new dated folder next to it. Nothing is deleted.
-    static func moveAside(_ url: URL) throws -> URL {
+    public static func moveAside(_ url: URL) throws -> URL {
         let fm = FileManager.default
         let stamp = ISO8601DateFormatter().string(from: .now).replacingOccurrences(of: ":", with: "-")
         let dest = url.deletingLastPathComponent().appendingPathComponent("Unreadable \(stamp)", isDirectory: true)

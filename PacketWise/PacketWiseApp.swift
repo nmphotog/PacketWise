@@ -1,5 +1,6 @@
 import SwiftUI
 import SwiftData
+import PacketStore
 
 @main
 struct PacketWiseApp: App {
