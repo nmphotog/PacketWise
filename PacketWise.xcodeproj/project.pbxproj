@@ -22,6 +22,7 @@
 		AB0000000000000000000016 /* DNSView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB0000000000000000000017 /* DNSView.swift */; };
 		AB0000000000000000000018 /* PortsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB0000000000000000000019 /* PortsView.swift */; };
 		AB000000000000000000001B /* LaunchScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = AB000000000000000000001C /* LaunchScreen.storyboard */; };
+		AB000000000000000000001D /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = AB000000000000000000001E /* PrivacyInfo.xcprivacy */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -41,6 +42,7 @@
 		AB0000000000000000000017 /* DNSView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DNSView.swift; sourceTree = "<group>"; };
 		AB0000000000000000000019 /* PortsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PortsView.swift; sourceTree = "<group>"; };
 		AB000000000000000000001C /* LaunchScreen.storyboard */ = {isa = PBXFileReference; lastKnownFileType = file.storyboard; path = LaunchScreen.storyboard; sourceTree = "<group>"; };
+		AB000000000000000000001E /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -82,6 +84,7 @@
 				AB000000000000000000000D /* SpikeView.swift */,
 				AA0000000000000000000F05 /* Assets.xcassets */,
 				AB000000000000000000001C /* LaunchScreen.storyboard */,
+				AB000000000000000000001E /* PrivacyInfo.xcprivacy */,
 				AA0000000000000000000F06 /* Info.plist */,
 			);
 			path = PacketWise;
@@ -161,6 +164,7 @@
 			files = (
 				AA0000000000000000000B05 /* Assets.xcassets in Resources */,
 				AB000000000000000000001B /* LaunchScreen.storyboard in Resources */,
+				AB000000000000000000001D /* PrivacyInfo.xcprivacy in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -184,7 +188,7 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
-			shellScript = "# Build text (owner, 2026-12-14): Settings > About shows <short commit>.<commit count>.\n# Reads git at build time, so it always matches what was built. Same scheme as TerraGlyph.\ncd \"$SRCROOT\" || exit 0\nID=$(/usr/bin/git rev-parse --short=7 HEAD 2>/dev/null || echo unknown)\nN=$(/usr/bin/git rev-list --count HEAD 2>/dev/null || echo 0)\nPL=\"$TARGET_BUILD_DIR/$INFOPLIST_PATH\"\nfor KV in \"PWCommitID:$ID\" \"PWCommitCount:$N\"; do\n  K=${KV%%:*}; V=${KV#*:}\n  /usr/libexec/PlistBuddy -c \"Delete :$K\" \"$PL\" >/dev/null 2>&1\n  /usr/libexec/PlistBuddy -c \"Add :$K string $V\" \"$PL\"\ndone\n";
+			shellScript = "# Build text (owner, 2026-12-14): Settings > About shows <short commit>.<commit count>.\n# The commit count is also the build number (CFBundleVersion), so every pushed commit uploads with a higher one.\n# Reads git at build time, so it always matches what was built. Same scheme as TerraGlyph.\ncd \"$SRCROOT\" || exit 0\nID=$(/usr/bin/git rev-parse --short=7 HEAD 2>/dev/null || echo unknown)\nN=$(/usr/bin/git rev-list --count HEAD 2>/dev/null || echo 0)\nPL=\"$TARGET_BUILD_DIR/$INFOPLIST_PATH\"\nfor KV in \"PWCommitID:$ID\" \"PWCommitCount:$N\"; do\n  K=${KV%%:*}; V=${KV#*:}\n  /usr/libexec/PlistBuddy -c \"Delete :$K\" \"$PL\" >/dev/null 2>&1\n  /usr/libexec/PlistBuddy -c \"Add :$K string $V\" \"$PL\"\ndone\n/usr/libexec/PlistBuddy -c \"Set :CFBundleVersion $N\" \"$PL\"\n";
 		};
 /* End PBXShellScriptBuildPhase section */
 
@@ -318,6 +322,7 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = PacketWise/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = PacketWise;
+				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.utilities";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
@@ -349,6 +354,7 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = PacketWise/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = PacketWise;
+				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.utilities";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
