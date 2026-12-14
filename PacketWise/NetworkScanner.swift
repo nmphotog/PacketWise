@@ -12,6 +12,8 @@ struct DiscoveredHost: Identifiable, Hashable {
     var hostname: String?
     var latency: Double?
     var isThisDevice = false
+    /// Found only by TCP: the host ignores ping (firewall), which is worth knowing.
+    var noPing = false
     var deviceSymbol = "desktopcomputer"
 
     var id: UInt32 { address }
@@ -83,6 +85,14 @@ final class ScannerModel: ObservableObject {
     @Published private(set) var progress = 0.0
     @Published private(set) var status = "Ready"
     @Published private(set) var interface: NetworkInterface?
+    /// The background TCP pass over addresses that didn't answer ping.
+    @Published private(set) var silentCheck: SilentCheck?
+
+    struct SilentCheck: Equatable {
+        var total: Int
+        var done = 0
+        var found = 0
+    }
 
     private var task: Task<Void, Never>?
     private let maxConcurrentHosts = 16
@@ -131,28 +141,32 @@ final class ScannerModel: ObservableObject {
         let selfSymbol = UIDevice.current.userInterfaceIdiom == .pad ? "ipad" : "iphone"
         hosts = [DiscoveredHost(address: iface.address, hostname: UIDevice.current.name,
                                 isThisDevice: true, deviceSymbol: selfSymbol)]
+        silentCheck = nil
+        defer { silentCheck = nil }
 
         let allTargets = Array(first...last).filter { $0 != iface.address }
         let runID = UUID()
         let started = ContinuousClock.now
 
-        // Pass 1 (warm-up): one ICMP echo per address. Finds ping-answering hosts fast,
-        // and wakes ARP and the Wi-Fi radio so pass 2's first contact isn't slow.
+        // Pass 1: one ICMP echo per address. Fast, and wakes ARP and the Wi-Fi radio.
         status = "Sweeping \(allTargets.count) addresses (ICMP)…"
         let hits = (try? await ICMPSweep.run(targets: allTargets.map(IPv4.string), run: runID)) ?? []
         for h in hits {
             if let a = Self.parseIPv4(h.address) { add(a, latency: h.rttMs) }
         }
         let icmpTime = ContinuousClock.now - started
-        progress = 0.25
+        await resolveNames(hosts.filter { $0.hostname == nil }.map(\.address))
+        progress = 1
+        status = "Found \(hosts.count) device\(hosts.count == 1 ? "" : "s") on \(iface.cidr) by ping in \(Self.secs(icmpTime))"
+        if Task.isCancelled { status = "Stopped. " + status; return }
 
-        // Pass 2: TCP probes, only for addresses that stayed silent.
+        // Pass 2, in the background: TCP probes for the addresses that stayed silent, so hosts
+        // that ignore ping still turn up. The list is already usable; the banner shows this pass.
         let answered = Set(hits.compactMap { Self.parseIPv4($0.address) })
         let targets = allTargets.filter { !answered.contains($0) }
-        status = "Probing \(targets.count) silent addresses (TCP)…"
+        guard !targets.isEmpty else { return }
+        silentCheck = SilentCheck(total: targets.count)
         let tcpStarted = ContinuousClock.now
-        let foundByICMP = hits.count
-        var done = 0
 
         await withTaskGroup(of: (UInt32, Double?).self) { group in
             var it = targets.makeIterator()
@@ -161,9 +175,13 @@ final class ScannerModel: ObservableObject {
                 group.addTask { (t, await Discovery.isAlive(IPv4.string(t), run: runID)) }
             }
             while let result = await group.next() {
-                done += 1
-                progress = 0.25 + 0.75 * Double(done) / Double(max(targets.count, 1))
-                if let latency = result.1 { add(result.0, latency: latency) }
+                silentCheck?.done += 1
+                if let latency = result.1 {
+                    add(result.0, latency: latency, noPing: true)
+                    silentCheck?.found += 1
+                    let a = result.0
+                    Task { await resolveNames([a]) }
+                }
                 if Task.isCancelled { continue } // drain without adding more work
                 if let t = it.next() {
                     group.addTask { (t, await Discovery.isAlive(IPv4.string(t), run: runID)) }
@@ -171,15 +189,14 @@ final class ScannerModel: ObservableObject {
             }
         }
 
-        // Instrumentation: how many probes the Courier actually let out, and how long the sweep took.
         let probesSent = await Courier.shared.takeLog(for: runID).count
-        let sweep = ContinuousClock.now - started
-        let tcpTime = ContinuousClock.now - tcpStarted
-        let foundByTCP = hosts.count - 1 - foundByICMP
-        let sweepText = "\(Self.secs(sweep)) (ICMP \(foundByICMP) in \(Self.secs(icmpTime)), TCP \(foundByTCP) more in \(Self.secs(tcpTime)))"
+        let foundByTCP = silentCheck?.found ?? 0
+        let more = foundByTCP == 0 ? "no more" : "\(foundByTCP) more that ignore ping"
+        let summary = "Found \(hosts.count) device\(hosts.count == 1 ? "" : "s") on \(iface.cidr) · ping \(Self.secs(icmpTime)), TCP \(more) in \(Self.secs(ContinuousClock.now - tcpStarted)) · \(probesSent) probes"
+        status = (Task.isCancelled ? "TCP check stopped. " : "") + summary
+    }
 
-        status = "Resolving names…"
-        let addresses = hosts.filter { $0.hostname == nil }.map(\.address)
+    private func resolveNames(_ addresses: [UInt32]) async {
         let names = await withTaskGroup(of: (UInt32, String?).self) { group -> [UInt32: String] in
             for a in addresses { group.addTask { (a, Resolver.reverseDNS(a)) } }
             var d: [UInt32: String] = [:]
@@ -188,15 +205,6 @@ final class ScannerModel: ObservableObject {
         }
         for (a, n) in names {
             if let i = hosts.firstIndex(where: { $0.address == a }) { hosts[i].hostname = n }
-        }
-
-        progress = 1
-        let others = hosts.count - 1
-        if others == 0 && !Task.isCancelled {
-            status = "No other devices found. If you just allowed Local Network access, scan again."
-        } else {
-            let summary = "Found \(hosts.count) device\(hosts.count == 1 ? "" : "s") on \(iface.cidr) · \(probesSent) probes in \(sweepText)"
-            status = (Task.isCancelled ? "Stopped. " : "") + summary
         }
     }
 
@@ -210,11 +218,11 @@ final class ScannerModel: ObservableObject {
         return parts[0] << 24 | parts[1] << 16 | parts[2] << 8 | parts[3]
     }
 
-    private func add(_ ip: UInt32, latency: Double) {
+    private func add(_ ip: UInt32, latency: Double, noPing: Bool = false) {
         if let i = hosts.firstIndex(where: { $0.address == ip }) {
             hosts[i].latency = latency
         } else {
-            hosts.append(DiscoveredHost(address: ip, latency: latency))
+            hosts.append(DiscoveredHost(address: ip, latency: latency, noPing: noPing))
             hosts.sort { $0.address < $1.address }
         }
     }

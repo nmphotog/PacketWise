@@ -15,6 +15,7 @@ struct DiscoverView: View {
     var body: some View {
         VStack(spacing: 0) {
             header
+            if let c = model.silentCheck { silentBanner(c) }
             Divider()
             content
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -62,10 +63,34 @@ struct DiscoverView: View {
         .padding(.horizontal, 16)
         .padding(.vertical, 10)
         .overlay(alignment: .bottom) {
-            if model.isScanning {
+            if model.isScanning && model.silentCheck == nil {
                 ProgressView(value: model.progress)
             }
         }
+    }
+
+    /// Shown while the background TCP pass runs, so it's never a silent wait.
+    private func silentBanner(_ c: ScannerModel.SilentCheck) -> some View {
+        HStack(spacing: 12) {
+            ProgressView().controlSize(.small)
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Checking \(c.total) silent addresses (TCP)")
+                    .font(.subheadline.weight(.semibold))
+                Text("\(c.done) of \(c.total) · \(c.found == 0 ? "none found yet" : "\(c.found) found that ignore ping")")
+                    .font(.caption.monospacedDigit())
+                    .foregroundStyle(.secondary)
+                ProgressView(value: Double(c.done), total: Double(max(c.total, 1)))
+            }
+            Button("Stop") { model.stop() }
+                .buttonStyle(.bordered)
+                .buttonBorderShape(.capsule)
+                .frame(minHeight: 44)
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 10)
+        .background(Color.accentColor.opacity(0.12))
+        .accessibilityElement(children: .contain)
+        .transition(.move(edge: .top).combined(with: .opacity))
     }
 
     @ViewBuilder
@@ -99,6 +124,13 @@ struct DiscoverView: View {
                         .font(.subheadline)
                         .foregroundStyle(h.hostname == nil ? Color.secondary : Color.primary)
                         .lineLimit(1)
+                    if h.noPing {
+                        Text("No ping · found by TCP")
+                            .font(.caption2.weight(.semibold))
+                            .foregroundStyle(.orange)
+                            .padding(.horizontal, 6).padding(.vertical, 2)
+                            .background(Color.orange.opacity(0.15), in: Capsule())
+                    }
                 }
                 Spacer()
                 Text(h.latency.map { String(format: "%.0f ms", $0) } ?? "—")
