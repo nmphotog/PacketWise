@@ -2,7 +2,8 @@ import SwiftUI
 import UIKit
 import PacketCore
 
-struct ContentView: View {
+/// The Discover tool: subnet sweep, list and map. Pushed from the Tools home.
+struct DiscoverView: View {
     @StateObject private var model = ScannerModel()
     @State private var mode: Mode = .list
 
@@ -12,38 +13,26 @@ struct ContentView: View {
     }
 
     var body: some View {
-        NavigationStack {
-            VStack(spacing: 0) {
-                header
-                Divider()
-                content
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+        VStack(spacing: 0) {
+            header
+            Divider()
+            content
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+        .navigationTitle("Discover")
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .principal) {
+                Picker("View", selection: $mode) {
+                    ForEach(Mode.allCases) { Text($0.rawValue).tag($0) }
+                }
+                .pickerStyle(.segmented)
+                .frame(width: 160)
             }
-            .navigationTitle("PacketWise")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                #if DEBUG
-                ToolbarItem(placement: .topBarLeading) {
-                    NavigationLink {
-                        SpikeView(defaultGateway: model.interface.map { IPv4.string($0.network &+ 1) } ?? "")
-                    } label: {
-                        Image(systemName: "testtube.2")
-                    }
-                    .accessibilityLabel("Feasibility spike")
-                }
-                #endif
-                ToolbarItem(placement: .principal) {
-                    Picker("View", selection: $mode) {
-                        ForEach(Mode.allCases) { Text($0.rawValue).tag($0) }
-                    }
-                    .pickerStyle(.segmented)
-                    .frame(width: 160)
-                }
-                ToolbarItem(placement: .primaryAction) {
-                    Button { model.toggle() } label: {
-                        Label(model.isScanning ? "Stop" : "Scan",
-                              systemImage: model.isScanning ? "stop.fill" : "arrow.clockwise")
-                    }
+            ToolbarItem(placement: .primaryAction) {
+                Button { model.toggle() } label: {
+                    Label(model.isScanning ? "Stop" : "Scan",
+                          systemImage: model.isScanning ? "stop.fill" : "arrow.clockwise")
                 }
             }
         }

@@ -15,7 +15,7 @@ struct PacketWiseApp: App {
 
     var body: some Scene {
         WindowGroup {
-            ContentView()
+            RootView()
                 .alert("Saved data", isPresented: Binding(
                     get: { notice != nil },
                     set: { if !$0 { notice = nil } }
