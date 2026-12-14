@@ -21,6 +21,7 @@
 		AB0000000000000000000014 /* CalcsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB0000000000000000000015 /* CalcsView.swift */; };
 		AB0000000000000000000016 /* DNSView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB0000000000000000000017 /* DNSView.swift */; };
 		AB0000000000000000000018 /* PortsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB0000000000000000000019 /* PortsView.swift */; };
+		AB000000000000000000001B /* LaunchScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = AB000000000000000000001C /* LaunchScreen.storyboard */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -39,6 +40,7 @@
 		AB0000000000000000000015 /* CalcsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CalcsView.swift; sourceTree = "<group>"; };
 		AB0000000000000000000017 /* DNSView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DNSView.swift; sourceTree = "<group>"; };
 		AB0000000000000000000019 /* PortsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PortsView.swift; sourceTree = "<group>"; };
+		AB000000000000000000001C /* LaunchScreen.storyboard */ = {isa = PBXFileReference; lastKnownFileType = file.storyboard; path = LaunchScreen.storyboard; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -79,6 +81,7 @@
 				AB000000000000000000000F /* Shell.swift */,
 				AB000000000000000000000D /* SpikeView.swift */,
 				AA0000000000000000000F05 /* Assets.xcassets */,
+				AB000000000000000000001C /* LaunchScreen.storyboard */,
 				AA0000000000000000000F06 /* Info.plist */,
 			);
 			path = PacketWise;
@@ -157,6 +160,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				AA0000000000000000000B05 /* Assets.xcassets in Resources */,
+				AB000000000000000000001B /* LaunchScreen.storyboard in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -317,7 +321,7 @@
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.utilities";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
-				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UILaunchStoryboardName = LaunchScreen;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
 				LD_RUNPATH_SEARCH_PATHS = (
@@ -348,7 +352,7 @@
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.utilities";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
-				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UILaunchStoryboardName = LaunchScreen;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
 				LD_RUNPATH_SEARCH_PATHS = (
