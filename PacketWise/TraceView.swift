@@ -94,6 +94,7 @@ struct TraceView: View {
             HStack(spacing: 10) {
                 Text("Target").font(.footnote).foregroundStyle(.secondary)
                 TextField("host or IP", text: $model.target)
+                    .clearButton($model.target)
                     .font(.system(.body, design: .monospaced))
                     .keyboardType(.URL)
                     .textInputAutocapitalization(.never)
@@ -114,9 +115,10 @@ struct TraceView: View {
                     HStack(spacing: 6) {
                         Text("Port").font(.footnote).foregroundStyle(.secondary)
                         TextField("443", text: $model.tcpPortText)
+                            .clearButton($model.tcpPortText)
                             .font(.system(.body, design: .monospaced))
                             .keyboardType(.numberPad)
-                            .frame(width: 56)
+                            .frame(width: 88)
                     }
                     .padding(.horizontal, 10)
                     .frame(minHeight: 36)

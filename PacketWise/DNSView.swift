@@ -110,6 +110,7 @@ struct DNSView: View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 10) {
                 TextField("name or IP address", text: $model.name)
+                    .clearButton($model.name)
                     .font(.system(.body, design: .monospaced))
                     .keyboardType(.URL)
                     .textInputAutocapitalization(.never)
@@ -129,6 +130,7 @@ struct DNSView: View {
             Text("Ask").font(.footnote).foregroundStyle(.secondary)
             FlowChips(items: $model.resolvers)
             TextField("Other resolver IP", text: $model.custom)
+                .clearButton($model.custom)
                 .font(.system(.footnote, design: .monospaced))
                 .keyboardType(.numbersAndPunctuation)
                 .textInputAutocapitalization(.never)

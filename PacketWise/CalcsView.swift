@@ -300,6 +300,7 @@ struct CalcField: View {
         VStack(alignment: .leading, spacing: 6) {
             Text(title).font(.footnote).foregroundStyle(.secondary)
             TextField(prompt, text: $text)
+                .clearButton($text)
                 .font(.system(.body, design: .monospaced))
                 .keyboardType(.numbersAndPunctuation)
                 .textInputAutocapitalization(.never)
@@ -325,6 +326,7 @@ struct CalcEditor: View {
                 .scrollContentBackground(.hidden)
                 .padding(8)
                 .frame(minHeight: 130)
+                .clearButtonCorner($text)
                 .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 14))
         }
     }

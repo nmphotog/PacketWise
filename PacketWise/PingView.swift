@@ -82,6 +82,7 @@ struct PingView: View {
             HStack(spacing: 10) {
                 Text("Target").font(.footnote).foregroundStyle(.secondary)
                 TextField("host or address", text: $model.target)
+                    .clearButton($model.target)
                     .font(.system(.body, design: .monospaced))
                     .keyboardType(.URL)
                     .textInputAutocapitalization(.never)

@@ -259,3 +259,52 @@ struct PlaceholderTab: View {
         }
     }
 }
+
+// MARK: - Clear button
+
+/// Every editable text field gets an ✕ that clears it, shown only when there's text.
+struct ClearButton: ViewModifier {
+    @Binding var text: String
+
+    func body(content: Content) -> some View {
+        HStack(spacing: 4) {
+            content
+            if !text.isEmpty {
+                Button { text = "" } label: {
+                    Image(systemName: "xmark.circle.fill")
+                        .foregroundStyle(.secondary)
+                        .frame(minWidth: 32, minHeight: 32)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Clear")
+            }
+        }
+    }
+}
+
+/// The same for multi-line editors: the ✕ sits in the top-right corner.
+struct ClearButtonCorner: ViewModifier {
+    @Binding var text: String
+
+    func body(content: Content) -> some View {
+        content.overlay(alignment: .topTrailing) {
+            if !text.isEmpty {
+                Button { text = "" } label: {
+                    Image(systemName: "xmark.circle.fill")
+                        .font(.body)
+                        .foregroundStyle(.secondary)
+                        .frame(minWidth: 44, minHeight: 44)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Clear")
+            }
+        }
+    }
+}
+
+extension View {
+    func clearButton(_ text: Binding<String>) -> some View { modifier(ClearButton(text: text)) }
+    func clearButtonCorner(_ text: Binding<String>) -> some View { modifier(ClearButtonCorner(text: text)) }
+}

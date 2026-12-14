@@ -19,9 +19,9 @@ struct SpikeView: View {
     var body: some View {
         Form {
             Section("Targets") {
-                LabeledContent("Gateway") { TextField("192.168.0.1", text: $gateway).multilineTextAlignment(.trailing) }
-                LabeledContent("Outside host") { TextField("1.1.1.1", text: $outside).multilineTextAlignment(.trailing) }
-                LabeledContent("DSCP capture host") { TextField("your Mac's IP", text: $capture).multilineTextAlignment(.trailing) }
+                LabeledContent("Gateway") { TextField("192.168.0.1", text: $gateway).clearButton($gateway).multilineTextAlignment(.trailing) }
+                LabeledContent("Outside host") { TextField("1.1.1.1", text: $outside).clearButton($outside).multilineTextAlignment(.trailing) }
+                LabeledContent("DSCP capture host") { TextField("your Mac's IP", text: $capture).clearButton($capture).multilineTextAlignment(.trailing) }
             }
             .keyboardType(.numbersAndPunctuation)
             .autocorrectionDisabled()

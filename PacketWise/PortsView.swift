@@ -105,6 +105,7 @@ struct PortsView: View {
     private var setup: some View {
         VStack(alignment: .leading, spacing: 12) {
             TextField("host name or IP", text: $model.target)
+                .clearButton($model.target)
                 .font(.system(.body, design: .monospaced))
                 .keyboardType(.URL)
                 .textInputAutocapitalization(.never)
@@ -128,6 +129,7 @@ struct PortsView: View {
             }
 
             TextField("22, 80, 443, 8000-8010", text: $model.portsText, axis: .vertical)
+                .clearButton($model.portsText)
                 .font(.system(.footnote, design: .monospaced))
                 .keyboardType(.numbersAndPunctuation)
                 .autocorrectionDisabled()
