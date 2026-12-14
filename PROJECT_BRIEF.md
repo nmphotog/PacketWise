@@ -86,6 +86,33 @@ Formerly NetMapper Air (renamed 2026-12-14 to avoid confusion with Nmap, "the Ne
 - Readiness check: v6 connectivity, DNS over v6, NAT64/DNS64 detection (`ipv4only.arpa`, RFC 7050)
 - Discovery: Bonjour v6 addresses; `ff02::1` all-nodes ping to be verified against the multicast entitlement
 
+## Security and abuse posture (owner, 2026-12-14)
+PacketWise is a tool of goodwill and knowledge. Network engineering is hard, and the tool has to be genuinely useful to the people doing it, but it should not make misuse easy. Every new tool, and every change to an existing one, is checked against the rules below before it ships.
+
+The rules are a default, not a wall. Where a real need runs against one, the rule can be met with **qualifications** instead of being dropped: a tighter limit, an explicit acknowledgment, local-subnet only, an activity-log entry, a clear note in the UI. The qualification is written here next to the rule, with the reason.
+
+**Already true by design**
+- Every packet goes through the Courier: 32 at once, 100 per second by default; Lab mode is opt-in.
+- Ports: one host per check, at most 256 ports, full TCP connects only (the target sees and logs them; iOS has no half-open scans).
+- Discover: the attached subnet only, capped at a /24.
+- No raw sockets: no spoofed or hand-built packets, no packet capture.
+- No credentials stored; no login, brute-force or exploit tools.
+- Activity log: a record of everything the app sent.
+
+**Checklist for each tool**
+- [ ] **No evasion.** No decoys, spoofed sources, fragmentation tricks or timing games meant to slip past logging or IDS. Being visible to the target is a feature.
+- [ ] **Targeted, not sweeping.** Multi-host operations stay on the local subnet; anything beyond it takes one target at a time.
+- [ ] **No automation hooks for scanning.** No Shortcuts/App Intents that make mass scanning scriptable, or only with hard caps.
+- [ ] **Facts, not attacks.** Identify shows versions, banners and certificates; no vulnerability matching or exploit guidance.
+- [ ] **Lab mode is deliberate.** Explicit acknowledgment, still local-subnet only, turns itself off.
+- [ ] **Exports are sensitive.** Diagrams, reports and logs are a map of a network: local unless the user shares them, with a short "handle like credentials" note; SSO assertions never stored by default.
+- [ ] **Logged.** The tool's traffic appears in the activity log.
+
+**Qualifications granted so far**
+- *(none yet)*
+
+**To check before App Store submission:** Apple's current App Review guidance on network scanning and security tools (not yet researched).
+
 ## Not possible on iOS (say so in the app)
 MAC addresses and vendor lookup (except via EUI-64), ARP/neighbor tables, LLDP/CDP, packet capture, Wi-Fi signal and channel surveys, VLAN tagging. SSID/BSSID needs location permission plus an entitlement.
 
