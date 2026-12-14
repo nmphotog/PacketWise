@@ -42,6 +42,9 @@ public struct ActivityEntry: Codable, Sendable, Equatable {
 }
 
 public actor Courier {
+    /// The app-wide door. Every tool uses this one so the limits are shared.
+    public static let shared = Courier()
+
     public private(set) var politeness: Politeness
 
     private let clock = ContinuousClock()

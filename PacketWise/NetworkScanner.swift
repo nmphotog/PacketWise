@@ -24,69 +24,31 @@ struct DiscoveredHost: Identifiable, Hashable {
     var symbol: String { deviceSymbol }
 }
 
-// MARK: - Probing
+// MARK: - Discovery probing (through the Courier)
 
-private final class ResumeOnce: @unchecked Sendable {
-    private let lock = NSLock()
-    private var done = false
-    func claim() -> Bool {
-        lock.lock(); defer { lock.unlock() }
-        if done { return false }
-        done = true
-        return true
-    }
-}
-
-enum Prober {
-    /// iOS can't read the ARP table, so discovery relies entirely on these probes.
-    /// A host is "alive" if any port accepts OR actively refuses the connection.
+enum Discovery {
+    /// iOS can't read the ARP table, so discovery relies on these probes.
+    /// A host is alive if any port accepts OR actively refuses; the first answer stops the rest.
     static let ports: [UInt16] = [80, 443, 22, 445, 139, 548, 62078, 5000, 7000, 8080]
+    static let timeout: Duration = .seconds(1)
 
-    static func isAlive(_ ip: String, timeout: TimeInterval = 1.0) async -> Double? {
-        await withTaskGroup(of: Double?.self) { group in
+    /// Best round-trip time in ms, or nil if nothing answered.
+    static func isAlive(_ ip: String, run: UUID) async -> Double? {
+        await withTaskGroup(of: TCPProbeResult?.self) { group in
             for port in ports {
-                group.addTask { await probe(ip, port: port, timeout: timeout) }
-            }
-            var best: Double?
-            for await r in group {
-                if let r { best = min(best ?? r, r) }
-            }
-            return best
-        }
-    }
-
-    static func probe(_ ip: String, port: UInt16, timeout: TimeInterval) async -> Double? {
-        await withCheckedContinuation { cont in
-            let once = ResumeOnce()
-            let start = DispatchTime.now().uptimeNanoseconds
-            let queue = DispatchQueue(label: "probe.\(ip).\(port)")
-            let params = NWParameters.tcp
-            let conn = NWConnection(host: NWEndpoint.Host(ip),
-                                    port: NWEndpoint.Port(rawValue: port)!,
-                                    using: params)
-
-            let finish: @Sendable (Bool) -> Void = { alive in
-                guard once.claim() else { return }
-                conn.stateUpdateHandler = nil
-                conn.cancel()
-                let ms = Double(DispatchTime.now().uptimeNanoseconds - start) / 1_000_000
-                cont.resume(returning: alive ? ms : nil)
-            }
-
-            conn.stateUpdateHandler = { state in
-                switch state {
-                case .ready:
-                    finish(true)
-                case .waiting(let error):
-                    if case .posix(.ECONNREFUSED) = error { finish(true) }
-                case .failed(let error):
-                    if case .posix(.ECONNREFUSED) = error { finish(true) } else { finish(false) }
-                default:
-                    break
+                group.addTask {
+                    try? await Courier.shared.send(ActivityEntry(proto: .tcp, destination: ip, port: port), run: run) {
+                        await TCPProbe.connect(host: ip, port: port, timeout: timeout)
+                    }
                 }
             }
-            conn.start(queue: queue)
-            queue.asyncAfter(deadline: .now() + timeout) { finish(false) }
+            for await result in group {
+                if let result, result.isAlive, let rtt = result.rtt {
+                    group.cancelAll()   // queued probes for this host never get sent
+                    return Double(rtt.components.attoseconds) / 1e15 + Double(rtt.components.seconds) * 1000
+                }
+            }
+            return nil
         }
     }
 }
@@ -172,13 +134,15 @@ final class ScannerModel: ObservableObject {
 
         let targets = Array(first...last).filter { $0 != iface.address }
         status = "Scanning \(targets.count) addresses…"
+        let runID = UUID()
+        let started = ContinuousClock.now
         var done = 0
 
         await withTaskGroup(of: (UInt32, Double?).self) { group in
             var it = targets.makeIterator()
             for _ in 0..<maxConcurrentHosts {
                 guard let t = it.next() else { break }
-                group.addTask { (t, await Prober.isAlive(IPv4.string(t))) }
+                group.addTask { (t, await Discovery.isAlive(IPv4.string(t), run: runID)) }
             }
             while let result = await group.next() {
                 done += 1
@@ -186,10 +150,15 @@ final class ScannerModel: ObservableObject {
                 if let latency = result.1 { add(result.0, latency: latency) }
                 if Task.isCancelled { continue } // drain without adding more work
                 if let t = it.next() {
-                    group.addTask { (t, await Prober.isAlive(IPv4.string(t))) }
+                    group.addTask { (t, await Discovery.isAlive(IPv4.string(t), run: runID)) }
                 }
             }
         }
+
+        // Instrumentation: how many probes the Courier actually let out, and how long the sweep took.
+        let probesSent = await Courier.shared.takeLog(for: runID).count
+        let sweep = ContinuousClock.now - started
+        let sweepText = String(format: "%.1f s", Double(sweep.components.seconds) + Double(sweep.components.attoseconds) / 1e18)
 
         status = "Resolving names…"
         let addresses = hosts.filter { $0.hostname == nil }.map(\.address)
@@ -208,7 +177,7 @@ final class ScannerModel: ObservableObject {
         if others == 0 && !Task.isCancelled {
             status = "No other devices found. If you just allowed Local Network access, scan again."
         } else {
-            let summary = "Found \(hosts.count) device\(hosts.count == 1 ? "" : "s") on \(iface.cidr)"
+            let summary = "Found \(hosts.count) device\(hosts.count == 1 ? "" : "s") on \(iface.cidr) · \(probesSent) probes in \(sweepText)"
             status = (Task.isCancelled ? "Stopped. " : "") + summary
         }
     }
