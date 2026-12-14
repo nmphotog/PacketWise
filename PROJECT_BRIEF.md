@@ -1,0 +1,82 @@
+# PacketWise — Project Brief
+
+Living document. Decisions are recorded with dates; anything marked **Proposed** is not yet confirmed.
+
+## What it is
+An iPhone/iPad network troubleshooting and deployment tool for field techs and site admins.
+Formerly NetMapper Air (renamed 2026-12-14 to avoid confusion with Nmap, "the Network Mapper").
+
+- Publisher: EpiGlyph LLC · Bundle ID: `com.epiglyph.PacketWise`
+- Repo: `nmphotog/PacketWise`
+- Owner is the target customer: a working CCNA who has done this job without good mobile tools.
+
+## Positioning
+- The segment is crowded with buy-once toolboxes at $1–$7 (Network Analyzer Pro, iNetTools Pro, NetTools Pro, IT Tools, NetMonitor) and Fing on subscription.
+- **UX is the decider.** We win on design, reliability and field workflow, not on the tool list alone.
+- **Buy-once pricing, under $10.** Exact price TBD. No subscription, no ads, no data hostage.
+
+## Principles
+1. **Polite by default.** Safe for production networks: rate-limited, single-host by default, no nmap-style sweeps of ports.
+2. **Honest about iOS.** Never imply a capability the platform doesn't allow.
+3. **Field-ready UI.** Large text option, big tap targets, in-app light/dark choice independent of the system.
+4. **Integrity.** Exports carry an unobtrusive SHA-256 manifest.
+5. **Workflow is optional.** Sites, runbooks and reports are there for those who want them; a quick ping never requires them.
+
+## Roadmap (subject to change per feature)
+
+### Phase 0 — Foundation
+- [x] Rename to PacketWise; bundle ID `com.epiglyph.PacketWise` (2026-12-14)
+- [ ] **Proposed:** minimum iOS 18 (same devices as iOS 17: iPhone XS/XR and newer), Swift 6 strict concurrency
+- [ ] Tools-based app structure
+- [ ] Appearance (light/dark/system) and text-size settings
+- [ ] Apply for Apple's multicast networking entitlement (long lead time)
+
+### Phase 1 — Daily drivers
+- **Discovery 2.0:** Bonjour names/types, ICMP sweep, NetBIOS names, "new since last scan" diff
+- **Ping:** continuous, loss/jitter graphs, don't-fragment option for MTU testing
+- **Ports:** polite, single host, presets or custom list, rate-limited
+- **DNS:** any record type, any resolver, side-by-side resolver comparison
+- **Interface info:** IP, mask, gateway, DNS servers, public IP and ASN
+- **Calculators (offline):** subnet calculator with binary view, **route summarization** (tightest summary, aggregate set, over-coverage warning), VLSM planner — all IPv4 and IPv6
+- Known bug: LAN latency reads 170–300 ms; the timer includes queue wait. Fixed by real ICMP ping.
+
+### Phase 2 — Deeper tools
+- **Route (traceroute):** prototype first to confirm feasibility on iOS
+- **WHOIS and RDAP**
+- **TLS/HTTP inspector:** chain, expiry, headers; optional client-certificate (mTLS) mode
+- **Sites:** scans and tests filed per site, before/after diffs
+- **Activity log:** every packet the app sent, for change control
+- **Handoff report:** PDF/JSON with SHA-256 manifest
+- **Commissioning runbooks:** ordered pass/fail checks (link, DHCP, gateway, DNS, internet, required ports)
+
+### Phase 3 — Entitlement or setup dependent
+- SSDP/UPnP discovery and Wake-on-LAN (multicast entitlement)
+- SNMP sysName/sysDescr
+- iperf3 client
+
+### IPv6 (woven through every phase)
+- Link-local, global and temporary addresses with prefixes
+- Ping, trace and ports over v6; AAAA and `ip6.arpa` PTR lookups
+- Compress/expand notation, prefix delegation planning (/48 → /56 → /64), EUI-64 decode
+- Readiness check: v6 connectivity, DNS over v6, NAT64/DNS64 detection (`ipv4only.arpa`, RFC 7050)
+- Discovery: Bonjour v6 addresses; `ff02::1` all-nodes ping to be verified against the multicast entitlement
+
+## Not possible on iOS (say so in the app)
+MAC addresses and vendor lookup (except via EUI-64), ARP/neighbor tables, LLDP/CDP, packet capture, Wi-Fi signal and channel surveys, VLAN tagging. SSID/BSSID needs location permission plus an entitlement.
+
+## Name status
+"PacketWise" is the working name. A prior PACKETWISE US mark (Packeteer, 2001) was cancelled in 2012. Before launch:
+- [ ] USPTO search, Class 9 (note live PACKETWIZ mark, Class 42)
+- [ ] Reserve the name in App Store Connect
+- [ ] Domain
+
+## Working rules
+- Push only on the owner's word. Local commits are fine before that.
+- Commits use `nmphotog <30421818+nmphotog@users.noreply.github.com>`.
+- Anything executable outside the Xcode project needs the owner's approval first.
+- Build must be clean before any commit.
+
+## Open items
+- Confirm the iOS 18 minimum.
+- Review the TerraGlyph retrospective for lessons before Phase 0 code.
+- Set up a build watcher for this repo.
