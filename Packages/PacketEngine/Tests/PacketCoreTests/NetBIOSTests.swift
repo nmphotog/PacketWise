@@ -49,3 +49,9 @@ private func sampleReply(mac: [UInt8]) -> [UInt8] {
     #expect(Set(BonjourCatalog.types).count == BonjourCatalog.types.count)
     #expect(BonjourCatalog.types.allSatisfy { $0.hasPrefix("_") && $0.hasSuffix("._tcp") })
 }
+
+@Test func bonjourLabelsMergeSameKind() {
+    #expect(BonjourCatalog.labels(for: ["_ipp._tcp", "_pdl-datastream._tcp", "_ipps._tcp", "_airplay._tcp"])
+            == ["Printer (IPP, 9100, IPPS)", "AirPlay"])
+    #expect(BonjourCatalog.labels(for: ["_smb._tcp", "_ssh._tcp", "_unknown._tcp"]) == ["SMB", "SSH"])
+}

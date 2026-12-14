@@ -45,6 +45,26 @@ public enum BonjourCatalog {
         return entries.first { $0.type == t }
     }
 
+    /// Labels for these service types, with same-kind ones merged:
+    /// "Printer (IPP)", "Printer (IPPS)", "Printer (9100)" → "Printer (IPP, IPPS, 9100)".
+    public static func labels(for types: [String]) -> [String] {
+        var order: [String] = []
+        var variants: [String: [String]] = [:]
+        for label in types.compactMap({ entry(for: $0)?.label }) {
+            var family = label, variant: String?
+            if label.hasSuffix(")"), let open = label.lastIndex(of: "(") {
+                family = String(label[..<open]).trimmedWhitespace
+                variant = String(label[label.index(after: open)..<label.index(before: label.endIndex)])
+            }
+            if variants[family] == nil { order.append(family); variants[family] = [] }
+            if let variant, !(variants[family]!.contains(variant)) { variants[family]!.append(variant) }
+        }
+        return order.map { f in
+            let v = variants[f] ?? []
+            return v.isEmpty ? f : "\(f) (\(v.joined(separator: ", ")))"
+        }
+    }
+
     /// The best symbol for a device offering these service types, if any of them says.
     public static func symbol(for types: [String]) -> String? {
         types.compactMap(entry(for:)).filter { $0.symbol != nil }.max { $0.rank < $1.rank }?.symbol

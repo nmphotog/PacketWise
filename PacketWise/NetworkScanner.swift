@@ -37,7 +37,7 @@ struct DiscoveredHost: Identifiable, Hashable {
 
     /// The second line: what the device offers and how else it's known.
     var details: String? {
-        var parts = services.prefix(3).compactMap { BonjourCatalog.entry(for: $0)?.label }
+        var parts = Array(BonjourCatalog.labels(for: services).prefix(3))
         if let workgroup { parts.append(workgroup) }
         if let mac { parts.append(mac) }
         if let hostname, hostname != displayName { parts.append(hostname) }
