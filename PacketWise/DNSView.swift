@@ -190,7 +190,7 @@ struct DNSView: View {
 
     private func recordRow(_ rec: DNSRecord, dim: Bool) -> some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text("\(rec.typeLabel)  TTL \(rec.ttl)  \(rec.name)").font(.caption.monospaced()).foregroundStyle(.secondary)
+            Text(verbatim: "\(rec.typeLabel)  TTL \(rec.ttl)  \(rec.name)").font(.caption.monospaced()).foregroundStyle(.secondary)
             Text(rec.data.text).font(.system(.footnote, design: .monospaced))
                 .foregroundStyle(dim ? AnyShapeStyle(.secondary) : AnyShapeStyle(.primary))
                 .textSelection(.enabled)

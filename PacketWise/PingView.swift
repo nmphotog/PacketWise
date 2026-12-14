@@ -198,11 +198,11 @@ struct PingView: View {
 
     private func replyRow(_ r: PingReply) -> some View {
         HStack {
-            Text("\(r.sequence)").foregroundStyle(.secondary).frame(minWidth: 32, alignment: .leading)
+            Text(verbatim: String(r.sequence)).foregroundStyle(.secondary).frame(minWidth: 32, alignment: .leading)
             if let rtt = r.rttMs {
                 Text(r.from ?? "")
                 Spacer()
-                if let id = r.ipID { Text("id \(id)").foregroundStyle(.secondary) }
+                if let id = r.ipID { Text(verbatim: "id " + String(id)).foregroundStyle(.secondary) }
                 if let ttl = r.ttl { Text("TTL \(ttl)").foregroundStyle(.secondary) }
                 Text(String(format: "%.1f ms", rtt))
             } else {

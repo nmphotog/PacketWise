@@ -187,7 +187,7 @@ struct PortsView: View {
             }
             ForEach(model.rows.filter { model.showClosed || $0.result?.outcome != .closed }) { row in
                 HStack {
-                    Text("\(row.port)").font(.system(.body, design: .monospaced).weight(.semibold))
+                    Text(verbatim: String(row.port)).font(.system(.body, design: .monospaced).weight(.semibold))
                         .frame(minWidth: 60, alignment: .leading)
                     Text(PortList.service(row.port) ?? "").font(.footnote).foregroundStyle(.secondary)
                     Spacer()
