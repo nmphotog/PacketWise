@@ -14,6 +14,7 @@
 		AB0000000000000000000001 /* PacketCore in Frameworks */ = {isa = PBXBuildFile; productRef = AB0000000000000000000004 /* PacketCore */; };
 		AB0000000000000000000002 /* PacketNet in Frameworks */ = {isa = PBXBuildFile; productRef = AB0000000000000000000005 /* PacketNet */; };
 		AB0000000000000000000006 /* SchemaV1.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB0000000000000000000007 /* SchemaV1.swift */; };
+		AB0000000000000000000008 /* StoreLoader.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB0000000000000000000009 /* StoreLoader.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -26,6 +27,7 @@
 		AA0000000000000000000F07 /* PacketWise.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = PacketWise.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		AB0000000000000000000003 /* PacketEngine */ = {isa = PBXFileReference; lastKnownFileType = wrapper; name = PacketEngine; path = Packages/PacketEngine; sourceTree = "<group>"; };
 		AB0000000000000000000007 /* SchemaV1.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Store/SchemaV1.swift; sourceTree = "<group>"; };
+		AB0000000000000000000009 /* StoreLoader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Store/StoreLoader.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -58,6 +60,7 @@
 				AA0000000000000000000F02 /* ContentView.swift */,
 				AA0000000000000000000F03 /* NetworkScanner.swift */,
 				AB0000000000000000000007 /* SchemaV1.swift */,
+				AB0000000000000000000009 /* StoreLoader.swift */,
 				AA0000000000000000000F05 /* Assets.xcassets */,
 				AA0000000000000000000F06 /* Info.plist */,
 			);
@@ -149,6 +152,7 @@
 				AA0000000000000000000B02 /* ContentView.swift in Sources */,
 				AA0000000000000000000B03 /* NetworkScanner.swift in Sources */,
 				AB0000000000000000000006 /* SchemaV1.swift in Sources */,
+				AB0000000000000000000008 /* StoreLoader.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
