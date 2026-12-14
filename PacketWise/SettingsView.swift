@@ -87,6 +87,9 @@ struct SettingsView: View {
 
                 Section("About") {
                     LabeledContent("Version", value: Self.version)
+                    LabeledContent("Build", value: Self.build)
+                        .monospaced()
+                        .textSelection(.enabled)
                     Text("© 2026 EpiGlyph LLC").foregroundStyle(.secondary)
                 }
 
@@ -105,6 +108,14 @@ struct SettingsView: View {
             }
         }
         .modifier(AppSettingsModifier())
+    }
+
+    /// <short commit>.<commit count>, written into Info.plist by the "Build text from git" phase.
+    private static var build: String {
+        let info = Bundle.main.infoDictionary
+        let id = info?["PWCommitID"] as? String ?? "unknown"
+        let n = info?["PWCommitCount"] as? String ?? "?"
+        return "\(id).\(n)"
     }
 
     private static var version: String {
