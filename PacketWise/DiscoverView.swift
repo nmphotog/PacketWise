@@ -45,6 +45,8 @@ struct DiscoverView: View {
             model.options = Discovery.Options(tcp: useTCP, udp: useUDP)
             model.start()
         }
+        // Like the other tools, a scan stops when you leave, so it never competes with them.
+        .onDisappear { if model.isScanning { model.stop() } }
         .onChange(of: useTCP) { model.options.tcp = useTCP }
         .onChange(of: useUDP) { model.options.udp = useUDP }
     }
