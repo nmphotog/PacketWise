@@ -33,7 +33,20 @@ Formerly NetMapper Air (renamed 2026-12-14 to avoid confusion with Nmap, "the Ne
 - [ ] Appearance (light/dark/system) and text-size settings
 - [x] Courier: app-wide politeness, per-run activity log, queue time excluded from latency (2026-12-14)
 - [ ] Apply for Apple's multicast networking entitlement (long lead time)
-- [ ] **Feasibility spike** on a real device (before Phase 1): `IP_RECVTTL` on ICMP and UDP replies; TCP-mode traceroute via TTL on a connecting socket; ICMP port-unreachable for UDP probes; DF bit; DSCP marking. Results decide which probe controls ship; anything iOS can't do is greyed out with a one-line reason.
+- [x] **Feasibility spike** on a real iPhone (iOS 27, Wi-Fi), 2026-12-14. All in user space, no raw sockets:
+
+  | Capability | Result |
+  |---|---|
+  | ICMP echo (datagram ICMP socket) | ✅ 3.7 ms to gateway |
+  | Reply TTL (for Identify) | ✅ both ways: IPv4 header is included in the payload, and `IP_RECVTTL` cmsg works |
+  | ICMP traceroute (TTL on ICMP socket) | ✅ Time Exceeded received |
+  | UDP traceroute (TTL on UDP socket) | ✅ UDP socket errors `EHOSTUNREACH`; Time Exceeded also visible on an ICMP socket |
+  | TCP traceroute (TTL on a connecting TCP socket) | ✅ connect fails `EHOSTUNREACH`; Time Exceeded also visible on an ICMP socket |
+  | UDP port unreachable | ✅ connected UDP socket reports `ECONNREFUSED` |
+  | DF bit (`IP_DONTFRAG`) | ✅ 1472-byte payload sent; 2000-byte refused with `EMSGSIZE` |
+  | DSCP (`IP_TOS`) | ⚠️ kernel accepts and reads back 0xB8; on-wire marking not yet verified with tcpdump |
+
+  Caveats: hop 1 only; multi-hop traces and matching ICMP errors to probes (embedded headers) get proven when traceroute is built. The ICMP socket sees Time Exceeded caused by UDP and TCP probes, so all three traceroute modes are possible.
 
 ### Phase 1 — Daily drivers
 - **Discovery 2.0:** Bonjour names/types, ICMP sweep, NetBIOS names, "new since last scan" diff
