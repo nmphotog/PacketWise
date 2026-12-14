@@ -21,6 +21,7 @@ Formerly NetMapper Air (renamed 2026-12-14 to avoid confusion with Nmap, "the Ne
 3. **Field-ready UI.** Large text option, big tap targets, in-app light/dark choice independent of the system.
 4. **Integrity.** Exports carry an unobtrusive SHA-256 manifest.
 5. **Workflow is optional.** Sites, runbooks and reports are there for those who want them; a quick ping never requires them.
+6. **Targeted, not sweeping.** Fingerprinting uses normal client behavior (one expected connection to a host and port the user picks), never a brute sweep of a network the user doesn't own or manage.
 
 ## Roadmap (subject to change per feature)
 
@@ -31,6 +32,7 @@ Formerly NetMapper Air (renamed 2026-12-14 to avoid confusion with Nmap, "the Ne
 - [ ] Tools-based app structure
 - [ ] Appearance (light/dark/system) and text-size settings
 - [ ] Apply for Apple's multicast networking entitlement (long lead time)
+- [ ] **Feasibility spike** on a real device (before Phase 1): `IP_RECVTTL` on ICMP and UDP replies; TCP-mode traceroute via TTL on a connecting socket; ICMP port-unreachable for UDP probes; DF bit; DSCP marking. Results decide which probe controls ship; anything iOS can't do is greyed out with a one-line reason.
 
 ### Phase 1 — Daily drivers
 - **Discovery 2.0:** Bonjour names/types, ICMP sweep, NetBIOS names, "new since last scan" diff
@@ -44,6 +46,7 @@ Formerly NetMapper Air (renamed 2026-12-14 to avoid confusion with Nmap, "the Ne
 ### Phase 2 — Deeper tools
 - **Route (traceroute):** prototype first to confirm feasibility on iOS
 - **WHOIS and RDAP**
+- **Identify:** reply TTL → hop count and likely OS family (64 / 128 / 255 initial TTL), plus banners and TLS certificate on ports the user picks. Every result shows how it was inferred and how confident it is. *Evaluate when we get there.*
 - **TLS/HTTP inspector:** chain, expiry, headers; optional client-certificate (mTLS) mode
 - **Sites:** scans and tests filed per site, before/after diffs
 - **Activity log:** every packet the app sent, for change control
