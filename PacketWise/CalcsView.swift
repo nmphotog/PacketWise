@@ -95,23 +95,57 @@ struct SubnetCalc: View {
 struct BinaryBits: View {
     let value: UInt32
     let networkBits: Int
+    /// Bit index (0-based) to mark in orange: where summarized prefixes first differ.
+    var markBit: Int? = nil
+    /// Fade host bits further, for the summary row.
+    var fadeHost = false
+    var bold = false
 
     var body: some View {
-        let bits = IPv4Address.binary(value)
+        var out = AttributedString()
         var count = 0
-        var net = ""
-        var host = ""
-        for c in bits {
-            if c == "." { (count < networkBits ? (net.append(c)) : host.append(c)); continue }
-            if count < networkBits { net.append(c) } else { host.append(c) }
-            count += 1
+        for c in IPv4Address.binary(value) {
+            var piece = AttributedString(String(c))
+            if c == "." {
+                piece.foregroundColor = .secondary
+            } else {
+                if count == markBit {
+                    piece.foregroundColor = .black
+                    piece.backgroundColor = .orange
+                } else if count < networkBits {
+                    piece.foregroundColor = .accentColor
+                } else {
+                    piece.foregroundColor = fadeHost ? Color.secondary.opacity(0.5) : .secondary
+                }
+                count += 1
+            }
+            out += piece
         }
-        let n = Text(net).foregroundStyle(.tint)
-        let h = Text(host).foregroundStyle(.secondary)
-        return Text("\(n)\(h)")
-            .font(.system(.footnote, design: .monospaced))
+        return Text(out)
+            .font(.system(.footnote, design: .monospaced).weight(bold ? .semibold : .regular))
             .textSelection(.enabled)
             .accessibilityLabel("\(networkBits) network bits, \(32 - networkBits) host bits")
+    }
+}
+
+/// One labeled row of the Summarize stack. Label beside the bits when they fit, above them when not.
+struct BinaryRow: View {
+    let label: String
+    let bits: BinaryBits
+    var boldLabel = false
+
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 10) { labelText.frame(minWidth: 96, alignment: .leading); bits }
+            VStack(alignment: .leading, spacing: 2) { labelText; bits }
+        }
+    }
+
+    private var labelText: some View {
+        Text(verbatim: label)
+            .font(.system(.footnote, design: .monospaced).weight(boldLabel ? .semibold : .regular))
+            .foregroundStyle(boldLabel ? .primary : .secondary)
+            .fixedSize()
     }
 }
 
@@ -147,7 +181,7 @@ struct SummarizeCalc: View {
             if ps.count != t.count { bad(t.filter { IPv4Prefix($0) == nil }) }
             else if let s = PrefixMath.summarize(ps) {
                 summary(covering: s.covering.text, aggregates: s.aggregates.map(\.text), extra: s.extra.map(\.text),
-                        binary: (ps, s.covering.length))
+                        binary: (ps, s.covering))
             }
         } else {
             Text("That's a mix of IPv4 and IPv6. Summarize one family at a time.")
@@ -159,7 +193,7 @@ struct SummarizeCalc: View {
         Text("Not a prefix: \(items.joined(separator: ", "))").font(.footnote).foregroundStyle(.orange)
     }
 
-    private func summary(covering: String, aggregates: [String], extra: [String], binary: ([IPv4Prefix], Int)?) -> some View {
+    private func summary(covering: String, aggregates: [String], extra: [String], binary: ([IPv4Prefix], IPv4Prefix)?) -> some View {
         VStack(alignment: .leading, spacing: 12) {
             CalcCard {
                 Text("Single summary").font(.caption).foregroundStyle(.secondary)
@@ -180,10 +214,18 @@ struct SummarizeCalc: View {
                     ForEach(aggregates, id: \.self) { Text($0).font(.system(.body, design: .monospaced)).textSelection(.enabled) }
                 }
             }
-            if let (ps, len) = binary {
+            if let (ps, cover) = binary {
+                // Each prefix's bits with the shared part highlighted, the first differing bit in
+                // orange, and the summary underneath in the same columns.
+                let len = cover.length
+                let mark = ps.count > 1 && len < 32 ? len : nil
                 CalcCard {
-                    Text("Common bits: the first \(len) are shared").font(.caption).foregroundStyle(.secondary)
-                    ForEach(ps, id: \.self) { p in BinaryBits(value: p.network, networkBits: len) }
+                    ForEach(ps, id: \.self) { p in
+                        BinaryRow(label: IPv4.string(p.network), bits: BinaryBits(value: p.network, networkBits: len, markBit: mark))
+                    }
+                    Divider().overlay(Color.secondary.opacity(0.4))
+                    BinaryRow(label: "/\(len)", bits: BinaryBits(value: cover.network, networkBits: len, markBit: mark, fadeHost: true, bold: true),
+                              boldLabel: true)
                 }
             }
         }
