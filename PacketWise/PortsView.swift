@@ -124,6 +124,8 @@ struct PortsView: View {
                 .keyboardType(.URL)
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
+                .submitLabel(.go)
+                .onSubmit { if !model.isRunning { model.start() } }
                 .padding(.horizontal, 14)
                 .frame(minHeight: 48)
                 .background(Color(.tertiarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 14))

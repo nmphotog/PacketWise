@@ -96,6 +96,7 @@ MAC addresses and vendor lookup (except via EUI-64), ARP/neighbor tables, LLDP/C
 
 ## Working rules
 - Tool screens use `ActionButton` (centered capsule sized to its label; running a tool hides the keyboard) and `.keyboardDone()` (a hide-keyboard key above the keyboard) (owner, 2026-12-14).
+- Return (Go) in a tool's target field runs the tool (owner, 2026-12-14).
 - Every editable text field gets an ✕ clear button: `.clearButton($text)` for fields, `.clearButtonCorner($text)` for multi-line editors (owner, 2026-12-14).
 - Push only on the owner's word. Local commits are fine before that.
 - Commits use `nmphotog <30421818+nmphotog@users.noreply.github.com>`.
