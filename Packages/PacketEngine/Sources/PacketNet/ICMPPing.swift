@@ -147,7 +147,7 @@ final class ICMPSocket: @unchecked Sendable {
         var buf = [UInt8](repeating: 0, count: 65_535)
         while clock.now < deadline {
             let left = deadline - clock.now
-            let ms = Int32(max(1, left.components.seconds * 1000 + left.components.attoseconds / 1_000_000_000_000_000))
+            let ms = max(1, left.pollMilliseconds)
             var pfd = pollfd(fd: fd, events: Int16(POLLIN), revents: 0)
             guard poll(&pfd, 1, ms) > 0 else { break }
             var from = sockaddr_in()
@@ -159,7 +159,7 @@ final class ICMPSocket: @unchecked Sendable {
             let fromText = Self.text(from.sin_addr)
             if m.type == ICMPCodec.echoReply && m.sequence == seq {
                 let rtt = clock.now - start
-                let rttMs = Double(rtt.components.seconds) * 1000 + Double(rtt.components.attoseconds) / 1e15
+                let rttMs = rtt.inMilliseconds
                 return PingReply(sequence: sequence, rttMs: rttMs, ttl: m.ipTTL, ipID: m.ipID, from: fromText, problem: nil)
             }
             if m.embeddedSequence == seq {

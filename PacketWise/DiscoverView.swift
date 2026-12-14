@@ -1,10 +1,11 @@
 import SwiftUI
 import UIKit
 import PacketCore
+import PacketNet
 
 /// The Discover tool: subnet sweep, list and map. Pushed from the Tools home.
 struct DiscoverView: View {
-    @StateObject private var model = ScannerModel()
+    @State private var model = ScannerModel()
     @State private var mode: Mode = .list
     @State private var showAdvanced = false
     @AppStorage("discover.tcp") private var useTCP = true

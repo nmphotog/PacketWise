@@ -23,3 +23,19 @@ public struct NetworkInterface: Sendable, Hashable {
     public var broadcast: UInt32 { network | ~netmask }
     public var cidr: String { "\(IPv4.string(network))/\(prefixLength)" }
 }
+
+extension NetworkInterface {
+    /// The addresses a subnet scan covers, this device's own address left out. Subnets larger than
+    /// /22 are limited to this device's /24 so a scan stays a few hundred probes. Empty for /31 and /32.
+    public var scanTargets: [UInt32] {
+        var first = network &+ 1
+        var last = broadcast &- 1
+        if prefixLength < 22 {
+            let base = address & 0xFFFF_FF00
+            first = base + 1
+            last = base + 254
+        }
+        guard prefixLength < 31, first <= last else { return [] }
+        return (first...last).filter { $0 != address }
+    }
+}

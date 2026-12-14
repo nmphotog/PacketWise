@@ -68,7 +68,7 @@ final class SweepBook: @unchecked Sendable {
             guard let s = sent[m.sequence], s.address == from, found[from] == nil else { return }
             let rtt = at - s.at
             found[from] = ICMPSweep.Hit(address: from,
-                                        rttMs: Double(rtt.components.seconds) * 1000 + Double(rtt.components.attoseconds) / 1e15,
+                                        rttMs: rtt.inMilliseconds,
                                         ttl: m.ipTTL)
         }
     }

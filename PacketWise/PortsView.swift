@@ -193,7 +193,7 @@ struct PortsView: View {
                     Spacer()
                     if let r = row.result {
                         if let rtt = r.rtt {
-                            Text(String(format: "%.0f ms", Double(rtt.components.attoseconds) / 1e15 + Double(rtt.components.seconds) * 1000))
+                            Text(String(format: "%.0f ms", rtt.inMilliseconds))
                                 .font(.caption.monospaced()).foregroundStyle(.secondary)
                         }
                         Text(r.outcome.rawValue)

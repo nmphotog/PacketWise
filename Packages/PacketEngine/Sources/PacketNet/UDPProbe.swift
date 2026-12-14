@@ -1,4 +1,5 @@
 import Foundation
+import PacketCore
 import Darwin
 
 public enum UDPProbeOutcome: String, Sendable, Equatable {
@@ -47,7 +48,7 @@ public enum UDPProbe {
         let sent = payload.withUnsafeBytes { send(fd, $0.baseAddress, $0.count, 0) }
         if sent < 0 { return classify(errno, start, clock) }
 
-        let ms = Int32(timeout.components.seconds * 1000 + timeout.components.attoseconds / 1_000_000_000_000_000)
+        let ms = timeout.pollMilliseconds
         var pfd = pollfd(fd: fd, events: Int16(POLLIN), revents: 0)
         let ready = poll(&pfd, 1, ms)
         if ready <= 0 { return UDPProbeResult(outcome: .silent, rtt: nil, errorCode: nil) }

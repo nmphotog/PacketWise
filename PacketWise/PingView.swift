@@ -110,7 +110,7 @@ struct PingView: View {
     private var summary: String {
         let o = model.options
         let count = o.count.map { "\($0)×" } ?? "continuous"
-        let interval = String(format: "%g s", o.interval.seconds)
+        let interval = String(format: "%g s", o.interval.inSeconds)
         return "\(count) · every \(interval) · \(o.payloadSize) B" + (o.ttl.map { " · TTL \($0)" } ?? "") + (o.dontFragment ? " · DF" : "")
     }
 
@@ -225,6 +225,3 @@ struct PingView: View {
     private func ms(_ v: Double?) -> String { v.map { String(format: "%.1f ms", $0) } ?? "—" }
 }
 
-private extension Duration {
-    var seconds: Double { Double(components.seconds) + Double(components.attoseconds) / 1e18 }
-}

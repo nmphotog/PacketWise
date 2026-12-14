@@ -1,4 +1,5 @@
 import Foundation
+import PacketCore
 import Network
 
 public enum TCPProbeOutcome: String, Sendable, Equatable {
@@ -52,7 +53,7 @@ public enum TCPProbe {
                     }
                 }
                 conn.start(queue: queue)
-                let seconds = Double(timeout.components.seconds) + Double(timeout.components.attoseconds) / 1e18
+                let seconds = timeout.inSeconds
                 queue.asyncAfter(deadline: .now() + seconds) { finish(.filtered) }
             }
         } onCancel: {
