@@ -26,7 +26,8 @@ Formerly NetMapper Air (renamed 2026-12-14 to avoid confusion with Nmap, "the Ne
 
 ### Phase 0 — Foundation
 - [x] Rename to PacketWise; bundle ID `com.epiglyph.PacketWise` (2026-12-14)
-- [ ] **Proposed:** minimum iOS 18 (same devices as iOS 17: iPhone XS/XR and newer), Swift 6 strict concurrency
+- [x] Minimum iOS 26 (2026-12-14): same devices as iOS 27 (iPhone 11 / SE 2nd gen and newer); one Liquid Glass design, no version branches
+- [ ] **Proposed:** Swift 6 language mode, strict concurrency
 - [ ] Tools-based app structure
 - [ ] Appearance (light/dark/system) and text-size settings
 - [ ] Apply for Apple's multicast networking entitlement (long lead time)
@@ -77,6 +78,5 @@ MAC addresses and vendor lookup (except via EUI-64), ARP/neighbor tables, LLDP/C
 - Build must be clean before any commit.
 
 ## Open items
-- Confirm the iOS 18 minimum.
 - Review the TerraGlyph retrospective for lessons before Phase 0 code.
 - Set up a build watcher for this repo.
