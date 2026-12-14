@@ -131,8 +131,15 @@ The other half of the posture: a hostile network must not be able to use PacketW
 **Per-tool checklist addition**
 - [ ] **Untrusted input:** every new parser is bounds-checked, added to the fuzz test, and its strings go through `UntrustedText.display`. XML parsing (SSDP) uses no external entities or DTDs.
 
+**Data-at-rest policy (decided 2026-12-14, guiding policy)**
+- **File protection:** the store, activity logs and exports use Complete protection (`NSFileProtectionComplete`): unreadable whenever the phone is locked.
+- **No extra app-level encryption** on top of iOS's. Revisit only if a customer requires it.
+- **Wipe:** users can wipe scan history. "Wipe all history" deletes the store file and creates a fresh one; deleting the file destroys its per-file key, so this is a cryptographic erase. Deleting a single site uses SQLite secure delete, then compacts the database. No overwrite passes: flash wear levelling makes them meaningless.
+- **Publish the method openly:** a plain "How PacketWise erases your data" page on the website and in Settings. It states the method and its limit: a wipe cannot reach a backup made before it. Every claim on that page must be true.
+- **Integrity:** SHA-256 for each saved run and in every export manifest. Signing handoff reports with a user certificate is a later option.
+
 **Open decisions**
-- Data at rest: file protection class for the store and exports, and whether network data should be excluded from device backups.
+- Backups: include the store in device backups, or exclude it.
 
 **To check before App Store submission:** Apple's current App Review guidance on network scanning and security tools (not yet researched).
 
