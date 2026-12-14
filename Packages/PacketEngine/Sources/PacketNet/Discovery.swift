@@ -11,7 +11,7 @@ public enum Discovery {
     /// Silent addresses checked at once; each may hold several Courier permits.
     public static let concurrentHosts = 16
 
-    public enum Method: String, Sendable { case tcp = "TCP", udp = "UDP" }
+    public enum Method: String, Sendable { case tcp = "TCP", udp = "UDP", bonjour = "Bonjour" }
 
     /// Which follow-up probes run on addresses that ignored ping.
     public struct Options: Sendable, Equatable {

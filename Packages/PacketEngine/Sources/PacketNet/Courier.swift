@@ -26,7 +26,7 @@ public struct Politeness: Sendable, Equatable {
 }
 
 public struct ActivityEntry: Codable, Sendable, Equatable {
-    public enum Proto: String, Codable, Sendable { case tcp, udp, icmp, icmpv6, dns, tls, http }
+    public enum Proto: String, Codable, Sendable { case tcp, udp, icmp, icmpv6, dns, tls, http, mdns }
 
     public var time: Date
     public var proto: Proto

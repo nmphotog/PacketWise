@@ -151,8 +151,14 @@ struct DiscoverView: View {
                         .font(.body.monospacedDigit())
                     Text(h.displayName)
                         .font(.subheadline)
-                        .foregroundStyle(h.hostname == nil ? Color.secondary : Color.primary)
+                        .foregroundStyle(h.hasName ? Color.primary : Color.secondary)
                         .lineLimit(1)
+                    if let details = h.details {
+                        Text(verbatim: details)
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .lineLimit(2)
+                    }
                     if let method = h.foundBy {
                         Text("No ping · found by \(method.rawValue)")
                             .font(.caption2.weight(.semibold))

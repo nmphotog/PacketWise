@@ -12,18 +12,37 @@ struct DiscoveredHost: Identifiable, Hashable {
     var hostname: String?
     var latency: Double?
     var isThisDevice = false
-    /// Set when the host ignored ping and only TCP or UDP found it (a firewall), which is worth knowing.
+    /// Set when the host ignored ping and only TCP, UDP or Bonjour found it (a firewall), which is worth knowing.
     var foundBy: Discovery.Method?
     var deviceSymbol = "desktopcomputer"
+    /// Bonjour instance name ("Office Printer") and the service types it advertises, best first.
+    var bonjourName: String?
+    var services: [String] = []
+    /// From a NetBIOS node status reply (Windows, Samba).
+    var netbiosName: String?
+    var workgroup: String?
+    var mac: String?
 
     var id: UInt32 { address }
     var ip: String { IPv4.string(address) }
     var displayName: String {
+        if let bonjourName { return bonjourName }
+        if let netbiosName { return netbiosName }
         if let hostname { return hostname }
         if isThisDevice { return "This Device" }
         return "Unknown"
     }
     var symbol: String { deviceSymbol }
+    var hasName: Bool { bonjourName != nil || netbiosName != nil || hostname != nil }
+
+    /// The second line: what the device offers and how else it's known.
+    var details: String? {
+        var parts = services.prefix(3).compactMap { BonjourCatalog.entry(for: $0)?.label }
+        if let workgroup { parts.append(workgroup) }
+        if let mac { parts.append(mac) }
+        if let hostname, hostname != displayName { parts.append(hostname) }
+        return parts.isEmpty ? nil : parts.joined(separator: " · ")
+    }
 }
 
 // MARK: - Scanner
@@ -105,9 +124,17 @@ final class ScannerModel {
         status = "Found \(hosts.count) device\(hosts.count == 1 ? "" : "s") on \(iface.cidr) by ping in \(Self.secs(icmpTime))"
         if Task.isCancelled { status = "Stopped. " + status; return }
 
+        // Names devices give themselves: Bonjour (mDNS) and NetBIOS, asked together (~3 s).
+        // Bonjour can also turn up devices that ignored ping.
+        let pingStatus = status
+        status = "Asking for Bonjour and NetBIOS names…"
+        await lookUpNames(for: hosts.filter { !$0.isThisDevice }.map(\.address), in: Set(allTargets), run: runID)
+        status = pingStatus
+        if Task.isCancelled { status = "Stopped. " + status; return }
+
         // Pass 2, in the background: follow-up probes for the addresses that stayed silent, so
         // hosts that ignore ping still turn up. The list is already usable; the banner shows this pass.
-        let answered = Set(hits.compactMap { IPv4Address.parse($0.address) })
+        let answered = Set(hosts.map(\.address))
         let targets = allTargets.filter { !answered.contains($0) }
         let options = self.options
         guard !targets.isEmpty, options.any else {
@@ -122,7 +149,10 @@ final class ScannerModel {
             if let hit {
                 add(address, latency: hit.rttMs, foundBy: hit.method)
                 silentCheck?.found += 1
-                Task { await resolveNames([address]) }
+                Task {
+                    await resolveNames([address])
+                    await applyNetBIOS([address], run: runID)
+                }
             }
         }
 
@@ -131,6 +161,46 @@ final class ScannerModel {
         let more = found == 0 ? "no more" : "\(found) more that ignore ping"
         let summary = "Found \(hosts.count) device\(hosts.count == 1 ? "" : "s") on \(iface.cidr) · ping \(Self.secs(icmpTime)), \(options.label) \(more) in \(Self.secs(ContinuousClock.now - silentStarted)) · \(probesSent) probes"
         status = (Task.isCancelled ? "\(options.label) check stopped. " : "") + summary
+    }
+
+    private func lookUpNames(for addresses: [UInt32], in subnet: Set<UInt32>, run: UUID) async {
+        async let bonjour = Bonjour.discover(run: run)
+        async let netbios: Void = applyNetBIOS(addresses, run: run)
+        let services = await bonjour
+        _ = await netbios
+
+        var byAddress: [UInt32: [BonjourService]] = [:]
+        for s in services {
+            guard let text = s.address, let a = IPv4Address.parse(text), subnet.contains(a) else { continue }
+            byAddress[a, default: []].append(s)
+        }
+        var newOnes: [UInt32] = []
+        for (a, list) in byAddress {
+            let ranked = list.sorted { (BonjourCatalog.entry(for: $0.type)?.rank ?? 0) > (BonjourCatalog.entry(for: $1.type)?.rank ?? 0) }
+            if hosts.firstIndex(where: { $0.address == a }) == nil {
+                hosts.append(DiscoveredHost(address: a, foundBy: .bonjour))
+                hosts.sort { $0.address < $1.address }
+                newOnes.append(a)
+            }
+            guard let i = hosts.firstIndex(where: { $0.address == a }) else { continue }
+            hosts[i].bonjourName = ranked.first?.name
+            var seen = Set<String>()
+            hosts[i].services = ranked.map { $0.type.hasSuffix(".") ? String($0.type.dropLast()) : $0.type }.filter { seen.insert($0).inserted }
+            if let symbol = BonjourCatalog.symbol(for: hosts[i].services) { hosts[i].deviceSymbol = symbol }
+        }
+        if !newOnes.isEmpty {
+            await resolveNames(newOnes)
+            await applyNetBIOS(newOnes, run: run)
+        }
+    }
+
+    private func applyNetBIOS(_ addresses: [UInt32], run: UUID) async {
+        for (ip, s) in await NetBIOS.statuses(of: addresses.map(IPv4.string), run: run) {
+            guard let a = IPv4Address.parse(ip), let i = hosts.firstIndex(where: { $0.address == a }) else { continue }
+            hosts[i].netbiosName = s.computerName
+            hosts[i].workgroup = s.workgroup
+            hosts[i].mac = s.mac
+        }
     }
 
     private func resolveNames(_ addresses: [UInt32]) async {
