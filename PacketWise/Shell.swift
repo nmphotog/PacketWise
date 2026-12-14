@@ -67,7 +67,7 @@ enum ToolID: String, CaseIterable, Identifiable, Hashable {
 }
 
 struct ToolsHome: View {
-    @State private var iface: NetworkInterface? = NetworkInterface.primary()
+    @State private var snapshot: NetworkSnapshot = .empty
     @State private var showSettings = false
     @ScaledMetric(relativeTo: .body) private var tileMinWidth: CGFloat = 104
 
@@ -75,7 +75,7 @@ struct ToolsHome: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 20) {
-                    NetworkCard(iface: iface)
+                    NetworkCard(snapshot: snapshot)
                     ToolSection(title: "Diagnose", tools: ToolID.diagnose, minWidth: tileMinWidth)
                     ToolSection(title: "Inspect & plan", tools: ToolID.inspect, minWidth: tileMinWidth)
                 }
@@ -95,49 +95,100 @@ struct ToolsHome: View {
                 default: ComingSoonView(tool: tool)
                 }
             }
-            .refreshable { iface = NetworkInterface.primary() }
+            .task { snapshot = await NetworkSnapshot.current() }
+            .refreshable { snapshot = await NetworkSnapshot.current() }
             .sheet(isPresented: $showSettings) { SettingsView() }
         }
     }
 }
 
 struct NetworkCard: View {
-    let iface: NetworkInterface?
+    let snapshot: NetworkSnapshot
+    @State private var publicIP: String?
+    @State private var publicState: PublicState = .idle
+
+    private enum PublicState { case idle, checking, failed }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            if let i = iface {
+            if let v4 = snapshot.ipv4 {
                 HStack(spacing: 8) {
                     Circle().fill(.green).frame(width: 10, height: 10).accessibilityHidden(true)
-                    Text("Wi-Fi · \(i.name)").font(.subheadline.weight(.semibold))
+                    Text("\(snapshot.kind.rawValue) · \(v4.name)").font(.subheadline.weight(.semibold))
                 }
-                let prefix = Text("/\(i.prefixLength)").foregroundStyle(.secondary)
-                Text("\(IPv4.string(i.address))\(prefix)")
+                let prefix = Text("/\(v4.prefixLength)").foregroundStyle(.secondary)
+                Text("\(IPv4.string(v4.address))\(prefix)")
                     .font(.system(.title2, design: .monospaced).weight(.medium))
-                Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 4) {
+                    .textSelection(.enabled)
+                Grid(alignment: .leadingFirstTextBaseline, horizontalSpacing: 12, verticalSpacing: 6) {
+                    row("Gateway", snapshot.gateways.first ?? "—")
+                    row("DNS", snapshot.dnsServers.isEmpty ? "—" : snapshot.dnsServers.prefix(3).joined(separator: ", "))
+                    row("IPv6", ipv6Summary)
                     GridRow {
-                        Text("Network").foregroundStyle(.secondary)
-                        Text(IPv4.string(i.network)).font(.system(.footnote, design: .monospaced))
-                    }
-                    GridRow {
-                        Text("Broadcast").foregroundStyle(.secondary)
-                        Text(IPv4.string(i.broadcast)).font(.system(.footnote, design: .monospaced))
+                        Text("Public").foregroundStyle(.secondary)
+                        publicValue
                     }
                 }
                 .font(.footnote)
             } else {
                 HStack(spacing: 8) {
                     Circle().fill(.orange).frame(width: 10, height: 10).accessibilityHidden(true)
-                    Text("Not on Wi-Fi").font(.subheadline.weight(.semibold))
+                    Text(snapshot.kind == .cellular ? "Cellular only" : "Not on a local network")
+                        .font(.subheadline.weight(.semibold))
                 }
-                Text("Join a Wi-Fi network to scan it. Pull down to refresh.")
+                Text("Join Wi-Fi or plug in Ethernet to use the local tools. Pull down to refresh.")
                     .font(.footnote).foregroundStyle(.secondary)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(16)
         .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 20))
-        .accessibilityElement(children: .combine)
+        .onChange(of: snapshot.ipv4) {   // a different network makes the old public IP wrong
+            publicIP = nil
+            publicState = .idle
+        }
+    }
+
+    private var ipv6Summary: String {
+        if let g = snapshot.ipv6.first(where: { $0.scope == .global }) { return "\(g.address)/\(g.prefixLength)" }
+        if let u = snapshot.ipv6.first(where: { $0.scope == .uniqueLocal }) { return "\(u.address)/\(u.prefixLength) (ULA)" }
+        return snapshot.ipv6.isEmpty ? "none" : "link-local only"
+    }
+
+    @ViewBuilder private var publicValue: some View {
+        if let publicIP {
+            Text(publicIP).font(.system(.footnote, design: .monospaced)).textSelection(.enabled)
+        } else {
+            Button {
+                Task { await checkPublic() }
+            } label: {
+                switch publicState {
+                case .idle: Text("Check")
+                case .checking: Text("Checking…")
+                case .failed: Text("Couldn't check · retry")
+                }
+            }
+            .font(.footnote.weight(.semibold))
+            .disabled(publicState == .checking)
+            .accessibilityHint("Asks Cloudflare at 1.1.1.1 for this network's public address")
+        }
+    }
+
+    private func row(_ label: String, _ value: String) -> some View {
+        GridRow {
+            Text(label).foregroundStyle(.secondary)
+            Text(value).font(.system(.footnote, design: .monospaced)).textSelection(.enabled)
+        }
+    }
+
+    private func checkPublic() async {
+        publicState = .checking
+        do {
+            publicIP = try await PublicAddress.lookup()
+            publicState = .idle
+        } catch {
+            publicState = .failed
+        }
     }
 }
 

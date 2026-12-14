@@ -55,7 +55,7 @@ Formerly NetMapper Air (renamed 2026-12-14 to avoid confusion with Nmap, "the Ne
 - **Ping:** continuous, loss/jitter graphs, don't-fragment option for MTU testing
 - **Ports:** polite, single host, presets or custom list, rate-limited
 - **DNS:** any record type, any resolver, side-by-side resolver comparison
-- **Interface info:** IP, mask, gateway, DNS servers, public IP and ASN
+- [x] **Interface info** (2026-12-14): Wi-Fi vs wired and gateways from `NWPathMonitor`, DNS servers from libresolv (C shim), IPv6 addresses with scope from `getifaddrs`. **Public IP is tap-to-check only** (it contacts an outside service): Cloudflare `https://1.1.1.1/cdn-cgi/trace`, through the Courier so it's logged. ASN arrives with the DNS tool (Team Cymru DNS lookup). Device test pending: DNS servers via libresolv on iOS
 - **Calculators (offline):** subnet calculator with binary view, **route summarization** (tightest summary, aggregate set, over-coverage warning), VLSM planner — all IPv4 and IPv6
 - ~~Known bug: LAN latency reads 170–300 ms~~ Fixed 2026-12-14 by the Courier (timer starts after release): device and Simulator now read 1–14 ms on the LAN.
 

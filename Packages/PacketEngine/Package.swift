@@ -15,7 +15,8 @@ let package = Package(
     ],
     targets: [
         .target(name: "PacketCore"),
-        .target(name: "PacketNet", dependencies: ["PacketCore"]),
+        .target(name: "CResolv", linkerSettings: [.linkedLibrary("resolv")]),
+        .target(name: "PacketNet", dependencies: ["PacketCore", "CResolv"]),
         .target(name: "PacketStore"),
         .testTarget(name: "PacketCoreTests", dependencies: ["PacketCore"]),
         .testTarget(name: "PacketNetTests", dependencies: ["PacketNet"]),
