@@ -67,7 +67,8 @@ struct SubnetCalc: View {
     private func ipv4(_ p: IPv4Prefix) -> some View {
         CalcCard {
             ResultRow("Network", p.text)
-            ResultRow("Broadcast", IPv4.string(p.last))
+            // /31 (RFC 3021 point-to-point) and /32 (single host) have no broadcast address.
+            ResultRow("Broadcast", p.length >= 31 ? (p.length == 31 ? "none (point-to-point)" : "none (host)") : IPv4.string(p.last))
             ResultRow("Usable", "\(IPv4.string(p.usableRange.lowerBound)) – \(IPv4.string(p.usableRange.upperBound))")
             ResultRow("Hosts", p.usableCount.formatted())
             ResultRow("Mask", IPv4.string(p.mask))
