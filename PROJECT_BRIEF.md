@@ -57,7 +57,7 @@ Formerly NetMapper Air (renamed 2026-12-14 to avoid confusion with Nmap, "the Ne
 - **Ports:** polite, single host, presets or custom list, rate-limited
 - **DNS:** any record type, any resolver, side-by-side resolver comparison
 - [x] **Interface info** (2026-12-14): Wi-Fi vs wired and gateways from `NWPathMonitor`, DNS servers from libresolv (C shim), IPv6 addresses with scope from `getifaddrs`. **Public IP is tap-to-check only** (it contacts an outside service): Cloudflare `https://1.1.1.1/cdn-cgi/trace`, through the Courier so it's logged. ASN arrives with the DNS tool (Team Cymru DNS lookup). Device test pending: DNS servers via libresolv on iOS
-- **Calculators (offline):** subnet calculator with binary view, **route summarization** (tightest summary, aggregate set, over-coverage warning), VLSM planner — all IPv4 and IPv6
+- [x] **Calculators (offline)** (2026-12-14): one generic prefix engine for IPv4 (UInt32) and IPv6 (UInt128). Subnet details with binary view (network bits highlighted), RFC 3021 /31, dotted-mask input; IPv6 compressed/expanded (RFC 5952), size, /56 and /64 counts. Summarization: single covering prefix, exact aggregates, and the over-coverage warning, with common bits shown in binary. VLSM (IPv4): largest first, aligned, says which subnet doesn't fit. IPv6 prefix-delegation planning still to come.
 - ~~Known bug: LAN latency reads 170–300 ms~~ Fixed 2026-12-14 by the Courier (timer starts after release): device and Simulator now read 1–14 ms on the LAN.
 
 ### Phase 2 — Deeper tools

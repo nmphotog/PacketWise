@@ -16,10 +16,7 @@ struct RootView: View {
                 PlaceholderTab(title: "History", symbol: "clock",
                                text: "Every run you make will be listed here, newest first.")
             }
-            Tab("Calcs", systemImage: "function") {
-                PlaceholderTab(title: "Calcs", symbol: "function",
-                               text: "Subnet calculator, route summarization and VLSM planner, IPv4 and IPv6.")
-            }
+            Tab("Calcs", systemImage: "function") { CalcsView() }
         }
         .modifier(AppSettingsModifier())
     }
@@ -60,7 +57,7 @@ enum ToolID: String, CaseIterable, Identifiable, Hashable {
     }
 
     /// Built and usable today; the rest show a "coming" screen.
-    var isAvailable: Bool { self == .discover || self == .ping }
+    var isAvailable: Bool { [.discover, .ping, .subnet].contains(self) }
 
     static let diagnose: [ToolID] = [.discover, .ping, .trace, .ports, .dns, .identify]
     static let inspect: [ToolID] = [.tls, .whois, .subnet]
@@ -93,6 +90,7 @@ struct ToolsHome: View {
                 switch tool {
                 case .discover: DiscoverView()
                 case .ping: PingView(defaultTarget: snapshot.gateways.first ?? "")
+                case .subnet: SubnetCalcScreen()
                 default: ComingSoonView(tool: tool)
                 }
             }

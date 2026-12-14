@@ -18,6 +18,7 @@
 		AB000000000000000000000E /* Shell.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB000000000000000000000F /* Shell.swift */; };
 		AB0000000000000000000010 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB0000000000000000000011 /* SettingsView.swift */; };
 		AB0000000000000000000012 /* PingView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB0000000000000000000013 /* PingView.swift */; };
+		AB0000000000000000000014 /* CalcsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB0000000000000000000015 /* CalcsView.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -33,6 +34,7 @@
 		AB000000000000000000000F /* Shell.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Shell.swift; sourceTree = "<group>"; };
 		AB0000000000000000000011 /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
 		AB0000000000000000000013 /* PingView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PingView.swift; sourceTree = "<group>"; };
+		AB0000000000000000000015 /* CalcsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CalcsView.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -65,6 +67,7 @@
 				AA0000000000000000000F01 /* PacketWiseApp.swift */,
 				AA0000000000000000000F02 /* ContentView.swift */,
 				AA0000000000000000000F03 /* NetworkScanner.swift */,
+				AB0000000000000000000015 /* CalcsView.swift */,
 				AB0000000000000000000013 /* PingView.swift */,
 				AB0000000000000000000011 /* SettingsView.swift */,
 				AB000000000000000000000F /* Shell.swift */,
@@ -160,6 +163,7 @@
 				AA0000000000000000000B01 /* PacketWiseApp.swift in Sources */,
 				AA0000000000000000000B02 /* ContentView.swift in Sources */,
 				AA0000000000000000000B03 /* NetworkScanner.swift in Sources */,
+				AB0000000000000000000014 /* CalcsView.swift in Sources */,
 				AB0000000000000000000012 /* PingView.swift in Sources */,
 				AB0000000000000000000010 /* SettingsView.swift in Sources */,
 				AB000000000000000000000E /* Shell.swift in Sources */,
