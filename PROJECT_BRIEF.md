@@ -111,6 +111,29 @@ The rules are a default, not a wall. Where a real need runs against one, the rul
 **Qualifications granted so far**
 - *(none yet)*
 
+### The device side: PacketWise's own attack surface (owner, 2026-12-14)
+The other half of the posture: a hostile network must not be able to use PacketWise against the phone it runs on.
+
+**Inventory (2026-12-14)**
+- **Inbound services: none.** PacketWise never listens; it only reads replies to what it sent, and only while a tool runs.
+- **Untrusted input the app parses:** DNS answers (any resolver, incl. hostile), ICMP replies and errors (anyone can send ICMP), NetBIOS replies, Bonjour names and types, reverse-DNS names, the Cloudflare trace (HTTPS, certificate-checked). Coming later: SSDP XML, TLS certificates, service banners, SSO assertions.
+- **Memory safety:** parsers are Swift with bounds checks; raw-pointer code is limited to socket calls, getnameinfo and the libresolv shim.
+- **Data at rest:** SwiftData store and activity logs in Application Support; display settings in UserDefaults.
+- **Supply chain:** no third-party dependencies.
+- **Entitlements:** none beyond defaults; multicast requested.
+
+**Mitigations in place**
+- Every network parser is bounds-checked, pointer-loop-safe (DNS) and **fuzzed**: 20,000 hostile or mutated packets per test run across the DNS, NetBIOS and ICMP parsers, plus 5,000 hostile strings across the address, prefix and port-list parsers (`UntrustedInputTests`).
+- **Display sanitizing:** every name that comes off the network (DNS, NetBIOS, Bonjour, reverse DNS) passes through `UntrustedText.display`. That strips control characters, bidi overrides (the "gpj.exe" trick), zero-width characters, and caps the length at 255.
+- Replies are matched to what we sent (DNS ID, ICMP sequence and quoted headers, NetBIOS transaction ID) before they're believed.
+- Fixed-size receive buffers and timeouts on every socket, so a flood can't grow memory or hang a tool.
+
+**Per-tool checklist addition**
+- [ ] **Untrusted input:** every new parser is bounds-checked, added to the fuzz test, and its strings go through `UntrustedText.display`. XML parsing (SSDP) uses no external entities or DTDs.
+
+**Open decisions**
+- Data at rest: file protection class for the store and exports, and whether network data should be excluded from device backups.
+
 **To check before App Store submission:** Apple's current App Review guidance on network scanning and security tools (not yet researched).
 
 ## Not possible on iOS (say so in the app)

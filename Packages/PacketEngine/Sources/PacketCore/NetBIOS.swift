@@ -61,7 +61,7 @@ public enum NetBIOSCodec {
         for _ in 0..<count {
             guard i + 18 <= end else { return nil }
             let text = String(decoding: m[i..<i + 15], as: UTF8.self)
-            let trimmed = String(text.reversed().drop { $0 == " " || $0 == "\0" }.reversed())
+            let trimmed = UntrustedText.display(String(text.reversed().drop { $0 == " " || $0 == "\0" }.reversed()))
             let flags = UInt16(m[i + 16]) << 8 | UInt16(m[i + 17])
             names.append(NetBIOSName(name: trimmed, suffix: m[i + 15], isGroup: flags & 0x8000 != 0))
             i += 18

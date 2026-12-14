@@ -134,6 +134,6 @@ public enum ReverseDNS {
         }
         guard rc == 0 else { return nil }
         let name = String(decoding: buf.prefix { $0 != 0 }.map { UInt8(bitPattern: $0) }, as: UTF8.self)
-        return name.hasSuffix(".") ? String(name.dropLast()) : name
+        return UntrustedText.display(name.hasSuffix(".") ? String(name.dropLast()) : name)
     }
 }

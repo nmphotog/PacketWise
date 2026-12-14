@@ -163,7 +163,7 @@ public enum DNSCodec {
             var parts: [String] = []
             while r.offset < end {
                 let len = Int(try r.u8())
-                parts.append(String(decoding: try r.take(len), as: UTF8.self))
+                parts.append(UntrustedText.display(String(decoding: try r.take(len), as: UTF8.self)))
             }
             return .txt(parts)
         case .soa?:
@@ -176,8 +176,8 @@ public enum DNSCodec {
         case .caa?:
             let flags = try r.u8()
             let tagLen = Int(try r.u8())
-            let tag = String(decoding: try r.take(tagLen), as: UTF8.self)
-            let value = String(decoding: try r.take(end - r.offset), as: UTF8.self)
+            let tag = UntrustedText.display(String(decoding: try r.take(tagLen), as: UTF8.self))
+            let value = UntrustedText.display(String(decoding: try r.take(end - r.offset), as: UTF8.self))
             return .caa(flags: flags, tag: tag, value: value)
         case nil:
             return .other(type: type, bytes: end - r.offset)
@@ -219,7 +219,7 @@ public enum DNSCodec {
                     pos = target
                 } else if len == 0 {
                     if !jumped { offset = pos + 1 }
-                    return labels.joined(separator: ".")
+                    return UntrustedText.display(labels.joined(separator: "."))
                 } else {
                     let start = pos + 1, end = start + Int(len)
                     guard len < 64, end <= bytes.count else { throw DNSCodecError.malformed }

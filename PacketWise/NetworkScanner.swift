@@ -183,7 +183,7 @@ final class ScannerModel {
                 newOnes.append(a)
             }
             guard let i = hosts.firstIndex(where: { $0.address == a }) else { continue }
-            hosts[i].bonjourName = ranked.first?.name
+            hosts[i].bonjourName = ranked.first.map { UntrustedText.display($0.name) }
             var seen = Set<String>()
             hosts[i].services = ranked.map { $0.type.hasSuffix(".") ? String($0.type.dropLast()) : $0.type }.filter { seen.insert($0).inserted }
             if let symbol = BonjourCatalog.symbol(for: hosts[i].services) { hosts[i].deviceSymbol = symbol }
