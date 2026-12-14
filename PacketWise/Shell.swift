@@ -57,7 +57,7 @@ enum ToolID: String, CaseIterable, Identifiable, Hashable {
     }
 
     /// Built and usable today; the rest show a "coming" screen.
-    var isAvailable: Bool { [.discover, .ping, .dns, .subnet].contains(self) }
+    var isAvailable: Bool { [.discover, .ping, .ports, .dns, .subnet].contains(self) }
 
     static let diagnose: [ToolID] = [.discover, .ping, .trace, .ports, .dns, .identify]
     static let inspect: [ToolID] = [.tls, .whois, .subnet]
@@ -92,6 +92,7 @@ struct ToolsHome: View {
                 case .ping: PingView(defaultTarget: snapshot.gateways.first ?? "")
                 case .subnet: SubnetCalcScreen()
                 case .dns: DNSView(systemResolvers: snapshot.dnsServers)
+                case .ports: PortsView(defaultTarget: snapshot.gateways.first ?? "")
                 default: ComingSoonView(tool: tool)
                 }
             }
