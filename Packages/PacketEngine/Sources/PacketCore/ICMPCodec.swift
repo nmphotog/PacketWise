@@ -13,6 +13,12 @@ public enum ICMPCodec {
         public var ipID: UInt16?
         /// For errors (3 unreachable, 11 time exceeded): the sequence of the echo request that caused it.
         public var embeddedSequence: UInt16?
+        /// For errors: the quoted datagram's protocol (1 ICMP, 6 TCP, 17 UDP), destination address
+        /// and, for TCP and UDP, its ports. Traceroute matches UDP and TCP probes on these.
+        public var embeddedProtocol: UInt8? = nil
+        public var embeddedDestination: UInt32? = nil
+        public var embeddedSourcePort: UInt16? = nil
+        public var embeddedDestinationPort: UInt16? = nil
     }
 
     public static let echoReply: UInt8 = 0
@@ -73,7 +79,16 @@ public enum ICMPCodec {
             let inner = b.dropFirst(8)
             if let v = inner.first, v >> 4 == 4 {
                 let ihl = Int(v & 0x0F) * 4
+                let header = Array(inner)
+                if header.count >= 20 {
+                    m.embeddedProtocol = header[9]
+                    m.embeddedDestination = UInt32(header[16]) << 24 | UInt32(header[17]) << 16 | UInt32(header[18]) << 8 | UInt32(header[19])
+                }
                 let echo = Array(inner.dropFirst(ihl))
+                if echo.count >= 4, m.embeddedProtocol == 6 || m.embeddedProtocol == 17 {
+                    m.embeddedSourcePort = UInt16(echo[0]) << 8 | UInt16(echo[1])
+                    m.embeddedDestinationPort = UInt16(echo[2]) << 8 | UInt16(echo[3])
+                }
                 if echo.count >= 8 && echo[0] == echoRequest {
                     m.embeddedSequence = UInt16(echo[6]) << 8 | UInt16(echo[7])
                 }

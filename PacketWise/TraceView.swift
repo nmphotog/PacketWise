@@ -1,0 +1,248 @@
+import SwiftUI
+import PacketCore
+import PacketNet
+
+@Observable @MainActor
+final class TraceModel {
+    var target: String
+    var options = TraceOptions()
+    var tcpPortText = "443"
+    private(set) var hops: [TraceHop] = []
+    private(set) var resolved: String?
+    private(set) var names: [String: String] = [:]
+    private(set) var isRunning = false
+    private(set) var errorText: String?
+    private(set) var tracedLabel = ""
+    private var task: Task<Void, Never>?
+
+    init(target: String) { self.target = target }
+
+    func toggle() { isRunning ? stop() : start() }
+    func stop() { task?.cancel(); task = nil; isRunning = false }
+
+    func start() {
+        let host = target.trimmingCharacters(in: .whitespaces)
+        guard !host.isEmpty else { return }
+        if let p = UInt16(tcpPortText), p > 0 { options.tcpPort = p }
+        hops = []; resolved = nil; errorText = nil
+        isRunning = true
+        let opts = options
+        tracedLabel = opts.mode == .tcp ? "TCP \(opts.tcpPort)" : (opts.mode == .udp ? "UDP \(opts.udpBasePort)+" : "ICMP")
+        task = Task {
+            do {
+                for try await event in Traceroute.run(host: host, options: opts) {
+                    switch event {
+                    case .resolved(let r): resolved = r
+                    case .hop(let h):
+                        hops.append(h)
+                        for a in h.addresses where names[a] == nil { lookUp(a) }
+                    }
+                }
+            } catch is CancellationError {
+            } catch {
+                errorText = error.localizedDescription
+            }
+            if !Task.isCancelled { isRunning = false }
+        }
+    }
+
+    private func lookUp(_ address: String) {
+        names[address] = ""   // asked; empty until an answer comes
+        guard let v = IPv4Address.parse(address) else { return }
+        Task {
+            if let n = await ReverseDNS.name(for: v) { names[address] = n }
+        }
+    }
+}
+
+struct TraceView: View {
+    @State private var model: TraceModel
+    @State private var showAdvanced = false
+
+    init(defaultTarget: String = "1.1.1.1") { _model = State(initialValue: TraceModel(target: defaultTarget)) }
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                setup
+                if !model.hops.isEmpty || model.isRunning || model.errorText != nil { results }
+            }
+            .padding(16)
+        }
+        .background(Color(.systemGroupedBackground))
+        .navigationTitle("Trace")
+        .navigationBarTitleDisplayMode(.inline)
+        .scrollDismissesKeyboard(.interactively)
+        .onDisappear { model.stop() }
+        .safeAreaInset(edge: .bottom) {
+            Button(action: model.toggle) {
+                Text(model.isRunning ? "Stop" : (model.hops.isEmpty ? "Trace" : "Trace again"))
+                    .font(.headline).frame(maxWidth: .infinity, minHeight: 50)
+            }
+            .buttonStyle(.borderedProminent)
+            .buttonBorderShape(.capsule)
+            .tint(model.isRunning ? .red : .accentColor)
+            .disabled(model.target.trimmingCharacters(in: .whitespaces).isEmpty)
+            .padding(.horizontal, 16).padding(.bottom, 8)
+        }
+    }
+
+    // MARK: Setup
+
+    private var setup: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 10) {
+                Text("Target").font(.footnote).foregroundStyle(.secondary)
+                TextField("host or IP", text: $model.target)
+                    .font(.system(.body, design: .monospaced))
+                    .keyboardType(.URL)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                    .submitLabel(.go)
+                    .onSubmit { if !model.isRunning { model.start() } }
+            }
+            .padding(.horizontal, 14)
+            .frame(minHeight: 48)
+            .background(Color(.tertiarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 14))
+
+            HStack(spacing: 10) {
+                Picker("Probe", selection: $model.options.mode) {
+                    ForEach(TraceMode.allCases) { Text($0.rawValue).tag($0) }
+                }
+                .pickerStyle(.segmented)
+                if model.options.mode == .tcp {
+                    HStack(spacing: 6) {
+                        Text("Port").font(.footnote).foregroundStyle(.secondary)
+                        TextField("443", text: $model.tcpPortText)
+                            .font(.system(.body, design: .monospaced))
+                            .keyboardType(.numberPad)
+                            .frame(width: 56)
+                    }
+                    .padding(.horizontal, 10)
+                    .frame(minHeight: 36)
+                    .background(Color(.tertiarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 10))
+                }
+            }
+
+            DisclosureGroup(isExpanded: $showAdvanced) {
+                VStack(alignment: .leading, spacing: 8) {
+                    Stepper("Max hops \(model.options.maxHops)", value: $model.options.maxHops, in: 1...64)
+                    Stepper("First hop \(model.options.firstHop)", value: $model.options.firstHop, in: 1...max(1, model.options.maxHops))
+                    Stepper("Probes per hop \(model.options.probesPerHop)", value: $model.options.probesPerHop, in: 1...5)
+                    Picker("Timeout", selection: $model.options.timeout) {
+                        Text("1 s").tag(Duration.seconds(1))
+                        Text("2 s").tag(Duration.seconds(2))
+                        Text("3 s").tag(Duration.seconds(3))
+                    }
+                    if model.options.mode == .udp {
+                        Stepper("UDP base port \(String(model.options.udpBasePort))", value: $model.options.udpBasePort, in: 1024...65000, step: 100)
+                    }
+                    Text(modeNote).font(.caption).foregroundStyle(.secondary)
+                }
+                .font(.subheadline)
+                .padding(.top, 8)
+            } label: {
+                let head = Text("Advanced").fontWeight(.semibold).foregroundStyle(.tint)
+                let o = model.options
+                let rest = Text("max \(o.maxHops) hops · \(o.probesPerHop) probes · \(Int(o.timeout.inSeconds)) s").foregroundStyle(.secondary)
+                Text("\(head)  \(rest)").font(.footnote)
+            }
+        }
+        .padding(16)
+        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 20))
+    }
+
+    private var modeNote: String {
+        switch model.options.mode {
+        case .icmp: "ICMP echo with rising TTL, like Windows tracert."
+        case .udp: "UDP to high ports with rising TTL, like Unix and Cisco traceroute. The target answers with port unreachable."
+        case .tcp: "A TCP connection attempt to the port with rising TTL. Gets through firewalls that allow that port; the target answers SYN-ACK (open) or RST (closed). iOS has no raw sockets, so this is a full connect that's reset at once."
+        }
+    }
+
+    // MARK: Results
+
+    private var results: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(alignment: .firstTextBaseline) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(verbatim: model.resolved.map { r in r == model.target ? r : "\(model.target) (\(r))" } ?? model.target)
+                        .font(.system(.subheadline, design: .monospaced).weight(.semibold))
+                    Text(verbatim: model.tracedLabel).font(.caption).foregroundStyle(.secondary)
+                }
+                Spacer()
+                if model.isRunning { ProgressView().controlSize(.small) }
+            }
+            .padding(.bottom, 10)
+            if let e = model.errorText {
+                Text(e).font(.footnote).foregroundStyle(.orange).padding(.bottom, 8)
+            }
+            ForEach(model.hops) { hop in
+                hopRow(hop)
+                Divider()
+            }
+            if let last = model.hops.last, !last.reachedDestination, !last.hitUnreachable, !model.isRunning, model.errorText == nil {
+                Text("Stopped at \(model.options.maxHops) hops without reaching the target.")
+                    .font(.footnote).foregroundStyle(.secondary).padding(.top, 8)
+            }
+        }
+        .padding(16)
+        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 20))
+    }
+
+    private func hopRow(_ hop: TraceHop) -> some View {
+        let isDest = hop.reachedDestination
+        let tint: Color = isDest ? .accentColor : (hop.hitUnreachable ? .orange : .primary)
+        return HStack(alignment: .top, spacing: 10) {
+            Text(verbatim: String(hop.ttl))
+                .font(.system(.subheadline, design: .monospaced).weight(.semibold))
+                .foregroundStyle(isDest ? Color.accentColor : Color.secondary)
+                .frame(minWidth: 22, alignment: .leading)
+            VStack(alignment: .leading, spacing: 3) {
+                if hop.addresses.isEmpty {
+                    Text(verbatim: "* * *").font(.system(.subheadline, design: .monospaced)).foregroundStyle(.secondary)
+                    Text("No answer: this hop doesn't send Time Exceeded, or drops the probe")
+                        .font(.caption2).foregroundStyle(.secondary)
+                }
+                ForEach(hop.addresses, id: \.self) { a in
+                    Text(verbatim: a).font(.system(.subheadline, design: .monospaced)).foregroundStyle(tint)
+                        .textSelection(.enabled)
+                    if let n = model.names[a], !n.isEmpty {
+                        Text(verbatim: n).font(.caption).foregroundStyle(.secondary).lineLimit(2)
+                    }
+                }
+                if let d = hop.destinationDetail {
+                    Text(verbatim: d).font(.caption.weight(.semibold)).foregroundStyle(Color.accentColor)
+                }
+                if let code = unreachableCode(hop) {
+                    Text(verbatim: "Unreachable: \(Self.unreachableText(code))").font(.caption.weight(.semibold)).foregroundStyle(.orange)
+                }
+            }
+            Spacer(minLength: 8)
+            Text(verbatim: hop.probes.map { $0.rttMs.map { String(format: "%.0f", $0) } ?? "*" }.joined(separator: " ") + " ms")
+                .font(.system(.footnote, design: .monospaced))
+                .foregroundStyle(isDest ? Color.accentColor : Color.secondary)
+                .multilineTextAlignment(.trailing)
+        }
+        .padding(.vertical, 8)
+        .accessibilityElement(children: .combine)
+    }
+
+    private func unreachableCode(_ hop: TraceHop) -> UInt8? {
+        for p in hop.probes { if case let .unreachable(_, _, c) = p { return c } }
+        return nil
+    }
+
+    static func unreachableText(_ code: UInt8) -> String {
+        switch code {
+        case 0: "network (!N)"
+        case 1: "host (!H)"
+        case 2: "protocol (!P)"
+        case 3: "port"
+        case 4: "fragmentation needed (!F)"
+        case 9, 10: "prohibited (!X)"
+        case 13: "administratively prohibited (!X)"
+        default: "code \(code)"
+        }
+    }
+}

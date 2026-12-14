@@ -62,7 +62,7 @@ Formerly NetMapper Air (renamed 2026-12-14 to avoid confusion with Nmap, "the Ne
 - ~~Known bug: LAN latency reads 170–300 ms~~ Fixed 2026-12-14 by the Courier (timer starts after release): device and Simulator now read 1–14 ms on the LAN.
 
 ### Phase 2 — Deeper tools
-- **Route (traceroute):** prototype first to confirm feasibility on iOS
+- [x] **Route (traceroute)** (2026-12-14): ICMP, UDP (33434 up) or TCP to a chosen port, rising TTL, 3 probes per hop, through the Courier. One ICMP listener matches Time Exceeded and Unreachable to probes by the quoted header (echo sequence, UDP destination port, TCP source port); the probe's own socket reports SYN-ACK, RST or port unreachable from the target. Load-balanced hops show every address; unreachable codes shown (!N !H !X…); reverse-DNS names per hop. Verified on the Mac: all three modes to 1.1.1.1 match hop for hop; loopback tests for each mode. Device test pending. Later: IPv6, AS numbers per hop, MTU discovery with DF
 - **WHOIS and RDAP**
 - **Identify:** reply TTL → hop count and likely OS family (64 / 128 / 255 initial TTL), plus banners and TLS certificate on ports the user picks, plus the **IP ID pattern** (always 0, constant, +1 each, rising shared counter, random): an OS hint, a sign of several machines behind one address (interleaved counters), and with a shared counter, how busy the host is. Groundwork done 2026-12-14: Ping records each reply's IP ID and shows the pattern. To verify on device: byte order against tcpdump on the Mac. Every result shows how it was inferred and how confident it is. *Evaluate when we get there.*
 - **TLS/HTTP inspector:** chain, expiry, headers; optional client-certificate (mTLS) mode
