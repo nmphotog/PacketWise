@@ -64,7 +64,7 @@ Formerly NetMapper Air (renamed 2026-12-14 to avoid confusion with Nmap, "the Ne
 ### Phase 2 — Deeper tools
 - **Route (traceroute):** prototype first to confirm feasibility on iOS
 - **WHOIS and RDAP**
-- **Identify:** reply TTL → hop count and likely OS family (64 / 128 / 255 initial TTL), plus banners and TLS certificate on ports the user picks. Every result shows how it was inferred and how confident it is. *Evaluate when we get there.*
+- **Identify:** reply TTL → hop count and likely OS family (64 / 128 / 255 initial TTL), plus banners and TLS certificate on ports the user picks, plus the **IP ID pattern** (always 0, constant, +1 each, rising shared counter, random): an OS hint, a sign of several machines behind one address (interleaved counters), and with a shared counter, how busy the host is. Groundwork done 2026-12-14: Ping records each reply's IP ID and shows the pattern. To verify on device: byte order against tcpdump on the Mac. Every result shows how it was inferred and how confident it is. *Evaluate when we get there.*
 - **TLS/HTTP inspector:** chain, expiry, headers; optional client-certificate (mTLS) mode
 - **Sites:** scans and tests filed per site, before/after diffs
 - **Activity log:** every packet the app sent, for change control

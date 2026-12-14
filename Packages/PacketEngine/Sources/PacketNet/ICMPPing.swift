@@ -19,6 +19,8 @@ public struct PingReply: Sendable, Identifiable, Equatable {
     public let sequence: Int
     public let rttMs: Double?
     public let ttl: Int?
+    /// IPv4 identification field of the reply, for spotting the sender's IP ID pattern.
+    public var ipID: UInt16? = nil
     public let from: String?
     /// Set when no echo reply came back: "timeout", "TTL exceeded", "unreachable (code 3)", a send error…
     public let problem: String?
@@ -158,7 +160,7 @@ final class ICMPSocket: @unchecked Sendable {
             if m.type == ICMPCodec.echoReply && m.sequence == seq {
                 let rtt = clock.now - start
                 let rttMs = Double(rtt.components.seconds) * 1000 + Double(rtt.components.attoseconds) / 1e15
-                return PingReply(sequence: sequence, rttMs: rttMs, ttl: m.ipTTL, from: fromText, problem: nil)
+                return PingReply(sequence: sequence, rttMs: rttMs, ttl: m.ipTTL, ipID: m.ipID, from: fromText, problem: nil)
             }
             if m.embeddedSequence == seq {
                 if m.type == ICMPCodec.timeExceeded { return fail("TTL exceeded", from: fromText) }

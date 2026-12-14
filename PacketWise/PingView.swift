@@ -171,6 +171,8 @@ struct PingView: View {
             }
             GridRow {
                 stat("Jitter", ms(s.jitterMs))
+                stat("IP ID", IPIDPattern.classify(Array(model.replies.compactMap(\.ipID).suffix(20))).label)
+                    .gridCellColumns(2)
             }
         }
     }
@@ -200,6 +202,7 @@ struct PingView: View {
             if let rtt = r.rttMs {
                 Text(r.from ?? "")
                 Spacer()
+                if let id = r.ipID { Text("id \(id)").foregroundStyle(.secondary) }
                 if let ttl = r.ttl { Text("TTL \(ttl)").foregroundStyle(.secondary) }
                 Text(String(format: "%.1f ms", rtt))
             } else {
