@@ -19,6 +19,7 @@ struct DiscoverView: View {
     var body: some View {
         VStack(spacing: 0) {
             header
+            LocalNetworkBanner().padding(.horizontal, 16).padding(.bottom, 8)
             if let c = model.silentCheck { silentBanner(c) } else { advanced }
             Divider()
             content

@@ -93,6 +93,12 @@ final class ScannerModel {
         let runID = UUID(), started = Date.now
         takenLog = nil
         task = Task {
+            // A denied Local Network permission makes every probe fail quietly; say so instead of finding nothing.
+            if await LocalNetworkState.shared.check() {
+                status = "Local Network access is off for PacketWise. Turn it on in Settings to scan."
+                isScanning = false
+                return
+            }
             await run(iface, runID)
             isScanning = false
             record(iface, runID, started, cancelled: Task.isCancelled)

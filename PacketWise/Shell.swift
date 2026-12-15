@@ -75,6 +75,7 @@ struct ToolsHome: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 20) {
                     NetworkCard(snapshot: snapshot)
+                    LocalNetworkBanner()
                     ActiveSiteBanner()
                     ToolSection(title: "Diagnose", tools: ToolID.diagnose, minWidth: tileMinWidth)
                     ToolSection(title: "Inspect & plan", tools: ToolID.inspect, minWidth: tileMinWidth)
@@ -112,8 +113,12 @@ struct ToolsHome: View {
                 }
             }
             .onChange(of: scenePhase) { _, phase in
-                if phase == .active { Task { snapshot = await NetworkSnapshot.current() } }
+                if phase == .active {
+                    Task { snapshot = await NetworkSnapshot.current() }
+                    Task { await LocalNetworkState.shared.refreshIfAsked() }   // back from Settings
+                }
             }
+            .task { await LocalNetworkState.shared.refreshIfAsked() }
             .refreshable { snapshot = await NetworkSnapshot.current() }
             .sheet(isPresented: $showSettings) { SettingsView() }
         }
@@ -289,6 +294,52 @@ struct PlaceholderTab: View {
         NavigationStack {
             ContentUnavailableView(title, systemImage: symbol, description: Text(text))
                 .navigationTitle(title)
+        }
+    }
+}
+
+// MARK: - Local Network permission
+
+/// Whether iOS blocks PacketWise from the local network. Checked only after Discover has asked
+/// once, so opening the app never triggers the permission prompt by itself.
+@Observable @MainActor
+final class LocalNetworkState {
+    static let shared = LocalNetworkState()
+    static let askedKey = "localNetworkAsked"
+    private(set) var denied = false
+
+    /// Asks iOS (may show the prompt the first time) and remembers that it was asked.
+    func check() async -> Bool {
+        UserDefaults.standard.set(true, forKey: Self.askedKey)
+        denied = await LocalNetworkAccess.check() == .denied
+        return denied
+    }
+
+    func refreshIfAsked() async {
+        guard UserDefaults.standard.bool(forKey: Self.askedKey) else { return }
+        denied = await LocalNetworkAccess.check() == .denied
+    }
+}
+
+/// Shown wherever local tools live while access is off, with the way to turn it on.
+struct LocalNetworkBanner: View {
+    private var state = LocalNetworkState.shared
+
+    var body: some View {
+        if state.denied {
+            VStack(alignment: .leading, spacing: 8) {
+                Label("Local Network access is off", systemImage: "exclamationmark.triangle.fill")
+                    .font(.subheadline.weight(.semibold)).foregroundStyle(.orange)
+                Text("iOS is blocking PacketWise from devices on this network, so Discover, Ports, Identify and Ping to local addresses can't reach anything. Turn on Local Network for PacketWise in Settings.")
+                    .font(.footnote).foregroundStyle(.secondary)
+                Button("Open Settings") {
+                    if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
+                }
+                .font(.footnote.weight(.semibold))
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(16)
+            .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 20))
         }
     }
 }
