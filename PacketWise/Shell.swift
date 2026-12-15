@@ -1,5 +1,7 @@
 import SwiftUI
 import UIKit
+import Network
+import Synchronization
 import PacketCore
 import PacketNet
 
@@ -68,6 +70,7 @@ struct ToolsHome: View {
     @State private var snapshot: NetworkSnapshot = .empty
     @State private var showSettings = false
     @ScaledMetric(relativeTo: .body) private var tileMinWidth: CGFloat = 104
+    @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
         NavigationStack {
@@ -99,8 +102,35 @@ struct ToolsHome: View {
                 }
             }
             .task { snapshot = await NetworkSnapshot.current() }
+            .task {   // follow the network: Wi-Fi joined, cable plugged in, cellular hand-off
+                for await _ in NetworkChanges.stream() {
+                    snapshot = await NetworkSnapshot.current()
+                    try? await Task.sleep(for: .seconds(2))   // DHCP can land just after the path flips
+                    snapshot = await NetworkSnapshot.current()
+                }
+            }
+            .onChange(of: scenePhase) { _, phase in
+                if phase == .active { Task { snapshot = await NetworkSnapshot.current() } }
+            }
             .refreshable { snapshot = await NetworkSnapshot.current() }
             .sheet(isPresented: $showSettings) { SettingsView() }
+        }
+    }
+}
+
+/// Network path changes (interface up or down, a different network) as an async stream.
+/// The first update NWPathMonitor delivers is the current path, so it's dropped.
+enum NetworkChanges {
+    static func stream() -> AsyncStream<Void> {
+        AsyncStream { continuation in
+            let monitor = NWPathMonitor()
+            let first = Mutex(true)
+            monitor.pathUpdateHandler = { _ in
+                let skip = first.withLock { value in defer { value = false }; return value }
+                if !skip { continuation.yield() }
+            }
+            continuation.onTermination = { _ in monitor.cancel() }
+            monitor.start(queue: DispatchQueue(label: "PacketWise.pathMonitor"))
         }
     }
 }
