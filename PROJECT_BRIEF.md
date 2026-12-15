@@ -105,7 +105,7 @@ The rules are a default, not a wall. Where a real need runs against one, the rul
 **Already true by design**
 - Every packet goes through the Courier: 32 at once, 100 per second by default; Lab mode is opt-in.
 - Ports: one host per check, at most 256 ports, full TCP connects only (the target sees and logs them; iOS has no half-open scans).
-- Discover: the attached subnet only, capped at a /24.
+- Discover: the attached subnet only, up to a /22 (1,022 hosts, about 10 s of ping sweep at the default pace). On anything larger, only the device's own /24. Campus subnets are often /22 or /23, so a hard /24 cap would hide part of the network being worked on (owner, 2026-12-15).
 - No raw sockets: no spoofed or hand-built packets, no packet capture.
 - No credentials stored; no login, brute-force or exploit tools.
 - Activity log: a record of everything the app sent.
