@@ -3,6 +3,20 @@ import PacketCore
 import PacketNet
 import PacketStore
 
+/// One query's outcome, passed out of the task group by reference.
+/// Large values returned through the group (the whole parsed response plus an error existential) were
+/// lost or corrupted memory in optimized builds on device (2026-12-14, TestFlight build 60); a single
+/// reference crosses the group intact.
+final class DNSOutcome: Sendable {
+    let server: String
+    let label: String
+    let type: DNSType
+    let result: Result<DNSResult, Error>
+    init(_ server: String, _ label: String, _ type: DNSType, _ result: Result<DNSResult, Error>) {
+        self.server = server; self.label = label; self.type = type; self.result = result
+    }
+}
+
 @Observable @MainActor
 final class DNSModel {
     var name = "example.com"
@@ -89,18 +103,18 @@ final class DNSModel {
             return
         }
         Task {
-            await withTaskGroup(of: (String, Result<DNSResult, Error>).self) { group in
+            await withTaskGroup(of: DNSOutcome.self) { group in
                 for s in servers {
                     group.addTask {
                         do {
-                            return (s, .success(try await DNSClient.query(name: qname, type: qtype.rawValue, server: s,
-                                                                          forceTCP: tcp, recursionDesired: rd, run: runID)))
+                            return DNSOutcome(s, qtype.label, qtype, .success(try await DNSClient.query(
+                                name: qname, type: qtype.rawValue, server: s, forceTCP: tcp, recursionDesired: rd, run: runID)))
                         } catch {
-                            return (s, .failure(error))
+                            return DNSOutcome(s, qtype.label, qtype, .failure(error))
                         }
                     }
                 }
-                for await (s, r) in group { results[s] = r }
+                for await o in group { results[o.server] = o.result }
             }
             isRunning = false
             let out = Payload.DNSOutput(servers: servers.compactMap { s in
@@ -128,18 +142,19 @@ final class DNSModel {
             jobs.append((s, "DMARC", .txt, "_dmarc." + qname))
         }
         for s in servers { allResults[s] = AllResult() }
-        await withTaskGroup(of: (String, String, DNSType, Result<DNSResult, Error>).self) { group in
+        await withTaskGroup(of: DNSOutcome.self) { group in
             for (s, label, t, n) in jobs {
                 group.addTask {
                     do {
-                        return (s, label, t, .success(try await DNSClient.query(name: n, type: t.rawValue, server: s,
-                                                                                forceTCP: tcp, recursionDesired: rd, run: runID)))
+                        return DNSOutcome(s, label, t, .success(try await DNSClient.query(
+                            name: n, type: t.rawValue, server: s, forceTCP: tcp, recursionDesired: rd, run: runID)))
                     } catch {
-                        return (s, label, t, .failure(error))
+                        return DNSOutcome(s, label, t, .failure(error))
                     }
                 }
             }
-            for await (s, label, t, r) in group {
+            for await o in group {
+                let s = o.server, label = o.label, t = o.type, r = o.result
                 var a = allResults[s] ?? AllResult()
                 a.queries += 1
                 switch r {

@@ -1,7 +1,6 @@
 import SwiftUI
 import UIKit
 import Network
-import Synchronization
 import PacketCore
 import PacketNet
 
@@ -97,7 +96,7 @@ struct ToolsHome: View {
             }
             .task { snapshot = await NetworkSnapshot.current() }
             .task {   // follow the network: Wi-Fi joined, cable plugged in, cellular hand-off
-                for await _ in NetworkChanges.stream() {
+                for await _ in NetworkChanges.stream().dropFirst() {
                     snapshot = await NetworkSnapshot.current()
                     try? await Task.sleep(for: .seconds(2))   // DHCP can land just after the path flips
                     snapshot = await NetworkSnapshot.current()
@@ -113,16 +112,13 @@ struct ToolsHome: View {
 }
 
 /// Network path changes (interface up or down, a different network) as an async stream.
-/// The first update NWPathMonitor delivers is the current path, so it's dropped.
+/// NWPathMonitor's first update is the current path; callers drop it (`.dropFirst()`).
+/// No shared state: the callback only yields, so nothing is touched from two threads.
 enum NetworkChanges {
     static func stream() -> AsyncStream<Void> {
         AsyncStream { continuation in
             let monitor = NWPathMonitor()
-            let first = Mutex(true)
-            monitor.pathUpdateHandler = { _ in
-                let skip = first.withLock { value in defer { value = false }; return value }
-                if !skip { continuation.yield() }
-            }
+            monitor.pathUpdateHandler = { _ in continuation.yield() }
             continuation.onTermination = { _ in monitor.cancel() }
             monitor.start(queue: DispatchQueue(label: "PacketWise.pathMonitor"))
         }

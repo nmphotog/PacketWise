@@ -455,12 +455,11 @@ struct RunDetailView: View {
             }
             Section("Network at the time") {
                 if let ip = run.context.ipv4Address {
-                    LabeledContent("Interface", value: "\(run.context.interfaceName ?? "?") · \(ip)/\(run.context.ipv4PrefixLength ?? 0)")
+                    contextRow("Interface", "\(run.context.interfaceName ?? "?") · \(ip)/\(run.context.ipv4PrefixLength ?? 0)")
                 }
-                LabeledContent("Gateway", value: run.context.gateway ?? "—")
-                LabeledContent("DNS", value: run.context.dnsServers.isEmpty ? "—" : run.context.dnsServers.joined(separator: ", "))
+                contextRow("Gateway", run.context.gateway ?? "—")
+                contextRow("DNS", run.context.dnsServers.isEmpty ? "—" : run.context.dnsServers.joined(separator: ", "))
             }
-            .font(.subheadline.monospaced())
             Section("Notes") {
                 TextField("What you saw, what the customer said…", text: $run.notes, axis: .vertical).lineLimit(1...6)
             }
@@ -507,6 +506,10 @@ struct RunDetailView: View {
         }
         .navigationTitle(run.tool.title)
         .navigationBarTitleDisplayMode(.inline)
+    }
+
+    private func contextRow(_ label: String, _ value: String) -> some View {
+        LabeledContent { Text(value).font(.subheadline.monospaced()) } label: { Text(label).font(.subheadline) }
     }
 
     private var headline: String {
