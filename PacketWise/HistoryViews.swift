@@ -26,6 +26,13 @@ extension ToolKind {
 }
 
 /// One line describing a run's result, read from its saved output.
+/// Whois output is a `RegistrationRecord`, saved with ISO 8601 dates.
+func whoisRecord(_ data: Data) -> RegistrationRecord? {
+    let d = JSONDecoder()
+    d.dateDecodingStrategy = .iso8601
+    return try? d.decode(RegistrationRecord.self, from: data)
+}
+
 enum RunSummary {
     static func line(_ run: Run) -> String {
         var s = result(run) ?? ""
@@ -63,6 +70,16 @@ enum RunSummary {
             guard let o = try? d.decode(Payload.DNSOutput.self, from: data) else { return nil }
             let type = (try? d.decode(Payload.DNSParams.self, from: run.parametersJSON))?.type ?? ""
             return [type, o.servers.first?.rcode].compactMap { $0 }.joined(separator: " · ")
+        case .whois:
+            guard let r = whoisRecord(data) else { return nil }
+            switch r.kind {
+            case "Domain":
+                guard let e = r.expires else { return r.registrar ?? r.source.protocolName }
+                let days = Int(e.timeIntervalSince(run.startedAt) / 86_400)
+                return days < 0 ? "expired" : "expires in \(days) days"
+            case "AS number": return r.name ?? r.query
+            default: return [r.origin.map { "AS\($0.asn)" }, r.registry ?? r.organization].compactMap { $0 }.joined(separator: " · ")
+            }
         default:
             return nil
         }
@@ -124,7 +141,7 @@ struct HistoryTab: View {
     @State private var filter: ToolKind?
     @State private var search = ""
 
-    private static let filters: [ToolKind] = [.discovery, .ping, .trace, .ports, .dns]
+    private static let filters: [ToolKind] = [.discovery, .ping, .trace, .ports, .dns, .whois]
 
     private var shown: [Run] {
         let q = search.trimmingCharacters(in: .whitespaces)
@@ -616,6 +633,10 @@ struct RunResultsSection: View {
                             }
                         }
                     }
+                }
+            case .whois:
+                if let r = whoisRecord(data) {
+                    Section { WhoisResultView(record: r).listRowInsets(EdgeInsets()).listRowBackground(Color.clear) }
                 }
             case .dns:
                 if let o = try? d.decode(Payload.DNSOutput.self, from: data) {

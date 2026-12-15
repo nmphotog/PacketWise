@@ -133,6 +133,8 @@ enum Payload {
     struct PortRow: Codable { var port: UInt16; var service: String?; var outcome: String; var rttMs: Double?; var rejectCode: UInt8? }
     struct PortsOutput: Codable { var rows: [PortRow] }
 
+    struct WhoisParams: Codable { var query: String; var kind: String }
+
     struct DNSParams: Codable { var name: String; var type: String; var servers: [String]; var forceTCP: Bool; var recursionDesired: Bool }
     struct DNSServerOut: Codable { var server: String; var rcode: String?; var flags: [String]; var rttMs: Double?
         var records: [Record]; var error: String? }
