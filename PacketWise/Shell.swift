@@ -11,14 +11,8 @@ struct RootView: View {
     var body: some View {
         TabView {
             Tab("Tools", systemImage: "square.grid.2x2") { ToolsHome() }
-            Tab("Sites", systemImage: "mappin.and.ellipse") {
-                PlaceholderTab(title: "Sites", symbol: "mappin.and.ellipse",
-                               text: "File scans and checks under a site, and compare visits over time.")
-            }
-            Tab("History", systemImage: "clock") {
-                PlaceholderTab(title: "History", symbol: "clock",
-                               text: "Every run you make will be listed here, newest first.")
-            }
+            Tab("Sites", systemImage: "mappin.and.ellipse") { SitesTab() }
+            Tab("History", systemImage: "clock") { HistoryTab() }
             Tab("Calcs", systemImage: "function") { CalcsView() }
         }
         .modifier(AppSettingsModifier())

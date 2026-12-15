@@ -85,6 +85,10 @@ struct SettingsView: View {
                     Text("System follows the text size set on this device.")
                 }
 
+                Section {
+                    NavigationLink("Data & privacy") { DataPrivacyView() }
+                }
+
                 Section("About") {
                     LabeledContent("Version", value: Self.version)
                     LabeledContent("Build", value: Self.build)

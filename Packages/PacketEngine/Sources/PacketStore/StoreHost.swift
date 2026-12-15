@@ -31,6 +31,7 @@ public final class StoreHost {
             if !UserDefaults.standard.bool(forKey: Self.backupsKey) {
                 try? StoreMaintenance.setIncludedInBackups(false, folder: dir)
             }
+            includedInBackups = StoreMaintenance.isIncludedInBackups(folder: dir)
         }
     }
 
@@ -48,11 +49,11 @@ public final class StoreHost {
     /// Something was deleted without an immediate erase: rebuild the file at the next launch.
     public func noteDeletions() { UserDefaults.standard.set(true, forKey: Self.eraseKey) }
 
-    public var includedInBackups: Bool {
-        get { url.map { StoreMaintenance.isIncludedInBackups(folder: $0.deletingLastPathComponent()) } ?? false }
-        set {
-            UserDefaults.standard.set(newValue, forKey: Self.backupsKey)
-            if let dir = url?.deletingLastPathComponent() { try? StoreMaintenance.setIncludedInBackups(newValue, folder: dir) }
+    /// Read from the folder's own flag at launch, so the switch always shows what iOS will do.
+    public var includedInBackups = false {
+        didSet {
+            UserDefaults.standard.set(includedInBackups, forKey: Self.backupsKey)
+            if let dir = url?.deletingLastPathComponent() { try? StoreMaintenance.setIncludedInBackups(includedInBackups, folder: dir) }
         }
     }
 
