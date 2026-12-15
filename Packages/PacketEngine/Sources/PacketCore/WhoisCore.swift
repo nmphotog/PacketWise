@@ -234,7 +234,7 @@ public enum WhoisText {
     /// `Key: value` pairs in order; comment lines (`%`, `#`, `>>>`) and URLs mistaken for keys are skipped.
     public static func fields(_ text: String) -> [(key: String, value: String)] {
         var out: [(String, String)] = []
-        for raw in text.split(whereSeparator: { $0 == "\n" || $0 == "\r" }).prefix(2000) {
+        for raw in text.split(whereSeparator: \.isNewline).prefix(2000) {
             let line = String(raw).trimmingWhitespace()
             if line.isEmpty || line.hasPrefix("%") || line.hasPrefix("#") || line.hasPrefix(">>>") { continue }
             guard let colon = line.firstIndex(of: ":") else { continue }

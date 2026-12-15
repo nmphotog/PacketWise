@@ -125,3 +125,10 @@ import Testing
     #expect(Cymru.isPublic(WhoisQuery.parse("2606:4700:4700::1111")!))
     #expect(!Cymru.isPublic(.domain("example.com")))
 }
+
+/// "\r\n" is one Character in Swift: WHOIS and HTTP replies use it, and every line splitter must see it.
+@Test func crlfRepliesSplitIntoLines() {
+    let f = WhoisText.fields("Domain Name: EXAMPLE.DE\r\nRegistrar: Example GmbH\r\nwhois: whois.example.test\r\n")
+    #expect(f.count == 3)
+    #expect(WhoisText.referral("refer: whois.example.test\r\n") == "whois.example.test")
+}

@@ -189,7 +189,7 @@ public enum RDAPParse {
 /// Text from the network, made safe to keep and show: hidden characters stripped line by line, capped.
 func cleanText(_ data: Data) -> String {
     let s = String(decoding: data.prefix(WhoisText.maxBytes), as: UTF8.self)
-    return s.split(separator: "\n", omittingEmptySubsequences: false)
+    return s.split(omittingEmptySubsequences: false, whereSeparator: \.isNewline)
         .prefix(4000)
         .map { UntrustedText.display(String($0), maxLength: 4000) }
         .joined(separator: "\n")
