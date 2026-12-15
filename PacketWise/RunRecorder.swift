@@ -127,7 +127,7 @@ enum Payload {
         var firstHop: Int; var maxHops: Int; var probesPerHop: Int; var timeoutMs: Double }
     struct TraceProbeOut: Codable { var kind: String; var address: String?; var rttMs: Double?; var detail: String? }
     struct TraceHopOut: Codable { var ttl: Int; var probes: [TraceProbeOut] }
-    struct TraceOutput: Codable { var resolved: String?; var hops: [TraceHopOut]; var names: [String: String] }
+    struct TraceOutput: Codable { var resolved: String?; var hops: [TraceHopOut]; var names: [String: String]; var origins: [String: String]? = nil }
 
     struct PortsParams: Codable { var ports: [UInt16]; var timeoutSeconds: Int }
     struct PortRow: Codable { var port: UInt16; var service: String?; var outcome: String; var rttMs: Double?; var rejectCode: UInt8? }

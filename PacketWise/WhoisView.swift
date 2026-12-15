@@ -196,7 +196,7 @@ struct WhoisResultView: View {
                 row("Origin AS", "AS\(o.asn)" + (o.asName.map { " · \($0)" } ?? ""))
                 row("Announced", o.prefix)
                 if let lookUp {
-                    Button("Look up AS\(o.asn) ›") { lookUp("AS\(o.asn)") }.font(.subheadline)
+                    Button { lookUp("AS\(o.asn)") } label: { Text(verbatim: "Look up AS\(o.asn) ›") }.font(.subheadline)
                 }
             }
         }

@@ -11,6 +11,11 @@ final class TraceModel {
     private(set) var hops: [TraceHop] = []
     private(set) var resolved: String?
     private(set) var names: [String: String] = [:]
+    /// Address → "AS13335 · CLOUDFLARENET", when "Origin AS per hop" is on (asks Team Cymru; public hops only).
+    private(set) var origins: [String: String] = [:]
+    var originEnabled = false { didSet { if originEnabled { for h in hops { for a in h.addresses { lookUpOrigin(a) } } } } }
+    var dnsServer = "1.1.1.1"
+    private var originRun = UUID()
     private(set) var isRunning = false
     private(set) var errorText: String?
     private(set) var tracedLabel = ""
@@ -25,7 +30,7 @@ final class TraceModel {
         let host = target.trimmingCharacters(in: .whitespaces)
         guard !host.isEmpty else { return }
         if let p = UInt16(tcpPortText), p > 0 { options.tcpPort = p }
-        hops = []; resolved = nil; errorText = nil
+        hops = []; resolved = nil; errorText = nil; origins = [:]; originRun = runIDForOrigins()
         isRunning = true
         let opts = options
         let runID = UUID(), started = Date.now
@@ -39,6 +44,7 @@ final class TraceModel {
                     case .hop(let h):
                         hops.append(h)
                         for a in h.addresses where names[a] == nil { lookUp(a) }
+                        if originEnabled { for a in h.addresses { lookUpOrigin(a) } }
                     }
                 }
             } catch is CancellationError {
@@ -59,9 +65,22 @@ final class TraceModel {
         let names = self.names.filter { !$0.value.isEmpty }
         let out = Payload.TraceOutput(resolved: resolved,
                                       hops: hops.map { .init(ttl: $0.ttl, probes: $0.probes.map(Payload.TraceProbeOut.init)) },
-                                      names: names)
+                                      names: names, origins: origins.isEmpty ? nil : origins.filter { !$0.value.isEmpty })
         Task { await RunRecorder.save(tool: .trace, target: host, startedAt: started, runID: runID,
                                       cancelled: cancelled, error: failure, parameters: params, output: out) }
+    }
+
+    private func runIDForOrigins() -> UUID { UUID() }
+
+    private func lookUpOrigin(_ address: String) {
+        guard origins[address] == nil else { return }
+        origins[address] = ""   // asked
+        let server = dnsServer, run = originRun
+        Task {
+            if let o = await OriginAS.shared.origin(for: address, dnsServer: server, run: run) {
+                origins[address] = "AS\(o.asn)" + (o.asName.map { " · \($0)" } ?? "")
+            }
+        }
     }
 
     private func lookUp(_ address: String) {
@@ -76,8 +95,13 @@ final class TraceModel {
 struct TraceView: View {
     @State private var model: TraceModel
     @State private var showAdvanced = false
+    @AppStorage("traceOriginAS") private var originAS = false
+    private let dnsServer: String?
 
-    init(defaultTarget: String = "1.1.1.1") { _model = State(initialValue: TraceModel(target: defaultTarget)) }
+    init(defaultTarget: String = "1.1.1.1", dnsServer: String? = nil) {
+        _model = State(initialValue: TraceModel(target: defaultTarget))
+        self.dnsServer = dnsServer
+    }
 
     var body: some View {
         ScrollView {
@@ -92,6 +116,11 @@ struct TraceView: View {
         .navigationBarTitleDisplayMode(.inline)
         .scrollDismissesKeyboard(.interactively)
         .onDisappear { model.stop() }
+        .onAppear {
+            if let dnsServer { model.dnsServer = dnsServer }
+            model.originEnabled = originAS
+        }
+        .onChange(of: originAS) { _, on in model.originEnabled = on }
         .safeAreaInset(edge: .bottom) {
             ActionButton(title: model.isRunning ? "Stop" : (model.hops.isEmpty ? "Trace" : "Trace again"),
                          isStop: model.isRunning,
@@ -153,13 +182,16 @@ struct TraceView: View {
                         Stepper("UDP base port \(String(model.options.udpBasePort))", value: $model.options.udpBasePort, in: 1024...65000, step: 100)
                     }
                     Text(modeNote).font(.caption).foregroundStyle(.secondary)
+                    Toggle("Origin AS per hop", isOn: $originAS)
+                    Text("Asks Team Cymru about each public hop address, over DNS. Private and local addresses are never sent.")
+                        .font(.caption).foregroundStyle(.secondary)
                 }
                 .font(.subheadline)
                 .padding(.top, 8)
             } label: {
                 let head = Text("Advanced").fontWeight(.semibold).foregroundStyle(.tint)
                 let o = model.options
-                let rest = Text("max \(o.maxHops) hops · \(o.probesPerHop) probes · \(Int(o.timeout.inSeconds)) s").foregroundStyle(.secondary)
+                let rest = Text("max \(o.maxHops) hops · \(o.probesPerHop) probes · \(Int(o.timeout.inSeconds)) s" + (originAS ? " · AS" : "")).foregroundStyle(.secondary)
                 Text("\(head)  \(rest)").font(.footnote)
             }
         }
@@ -224,6 +256,9 @@ struct TraceView: View {
                         .textSelection(.enabled)
                     if let n = model.names[a], !n.isEmpty {
                         Text(verbatim: Self.breakAtDots(n)).font(.caption).foregroundStyle(.secondary).lineLimit(3)
+                    }
+                    if let asn = model.origins[a], !asn.isEmpty {
+                        Text(verbatim: asn).font(.caption2.monospaced()).foregroundStyle(.secondary).lineLimit(2)
                     }
                 }
                 if let d = hop.destinationDetail {

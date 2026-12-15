@@ -186,6 +186,27 @@ public enum Cymru {
 
     public static func asName(for asn: UInt32) -> String { "AS\(asn).asn.cymru.com" }
 
+    /// Only globally routed addresses are worth asking about, and only those may leave the phone:
+    /// private, CGNAT, loopback, link-local, multicast and reserved space stay local.
+    public static func isPublic(_ q: WhoisQuery) -> Bool {
+        switch q {
+        case .ipv4(let a):
+            let blocked: [(UInt32, Int)] = [(0x0000_0000, 8), (0x0A00_0000, 8), (0x6440_0000, 10), (0x7F00_0000, 8),
+                                            (0xA9FE_0000, 16), (0xAC10_0000, 12), (0xC000_0000, 24), (0xC0A8_0000, 16),
+                                            (0xC612_0000, 15), (0xE000_0000, 3)]
+            return !blocked.contains { net, len in a & (~UInt32(0) << UInt32(32 - len)) == net }
+        case .ipv6(let a):
+            let top16 = UInt16(truncatingIfNeeded: a >> 112)
+            if a <= 1 { return false }                                  // :: and ::1
+            if top16 & 0xFE00 == 0xFC00 { return false }                // fc00::/7 unique local
+            if top16 & 0xFFC0 == 0xFE80 { return false }                // fe80::/10 link-local
+            if top16 & 0xFF00 == 0xFF00 { return false }                // ff00::/8 multicast
+            return top16 & 0xE000 == 0x2000                             // 2000::/3 global unicast
+        default:
+            return false
+        }
+    }
+
     /// `"23028 | 216.90.108.0/24 | US | arin | 1998-09-25"`; several origins ("701 1239 | …") keep the first.
     public static func parseOrigin(_ txt: String) -> Origin? {
         let f = fields(txt)

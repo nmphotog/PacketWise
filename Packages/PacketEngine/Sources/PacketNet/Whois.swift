@@ -412,3 +412,23 @@ public enum Whois {
         return host
     }
 }
+
+// MARK: - Origin AS for Trace hops (opt-in in the app)
+
+/// One Team Cymru lookup per public address; AS names are cached so a path through one carrier asks once.
+public actor OriginAS {
+    public static let shared = OriginAS()
+    private var asNames: [UInt32: String] = [:]
+
+    public func origin(for address: String, dnsServer: String, run: UUID) async -> Cymru.Origin? {
+        guard let q = WhoisQuery.parse(address), Cymru.isPublic(q), let name = Cymru.originName(for: q),
+              let txt = try? await Whois.txtRecord(name, server: dnsServer, run: run), var o = Cymru.parseOrigin(txt) else { return nil }
+        if let n = asNames[o.asn] {
+            o.asName = n
+        } else if let t = try? await Whois.txtRecord(Cymru.asName(for: o.asn), server: dnsServer, run: run), let n = Cymru.parseASName(t) {
+            asNames[o.asn] = n
+            o.asName = n
+        }
+        return o
+    }
+}

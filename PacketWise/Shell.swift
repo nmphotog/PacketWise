@@ -89,7 +89,7 @@ struct ToolsHome: View {
                 case .ping: PingView(defaultTarget: snapshot.gateways.first ?? "")
                 case .subnet: SubnetCalcScreen()
                 case .dns: DNSView(systemResolvers: snapshot.dnsServers)
-                case .trace: TraceView()
+                case .trace: TraceView(dnsServer: snapshot.dnsServers.first)
                 case .whois: WhoisView(systemResolvers: snapshot.dnsServers)
                 case .ports: PortsView(defaultTarget: snapshot.gateways.first ?? "")
                 default: ComingSoonView(tool: tool)

@@ -112,3 +112,16 @@ import Testing
         if let q = WhoisQuery.parse(s) { _ = q.text; _ = RDAPBootstrap.path(for: q); _ = Cymru.originName(for: q) }
     }
 }
+
+@Test func onlyPublicAddressesLeaveThePhone() {
+    for a in ["10.1.2.3", "172.16.0.1", "172.31.255.255", "192.168.0.1", "100.64.0.1", "127.0.0.1", "169.254.1.1",
+              "0.0.0.0", "224.0.0.251", "255.255.255.255", "198.18.0.1", "192.0.0.8"] {
+        #expect(!Cymru.isPublic(WhoisQuery.parse(a)!), "\(a)")
+    }
+    for a in ["1.1.1.1", "8.8.8.8", "172.32.0.1", "100.128.0.1", "47.3.177.100"] {
+        #expect(Cymru.isPublic(WhoisQuery.parse(a)!), "\(a)")
+    }
+    for a in ["::1", "fd00::1", "fe80::1", "ff02::1"] { #expect(!Cymru.isPublic(WhoisQuery.parse(a)!), "\(a)") }
+    #expect(Cymru.isPublic(WhoisQuery.parse("2606:4700:4700::1111")!))
+    #expect(!Cymru.isPublic(.domain("example.com")))
+}
