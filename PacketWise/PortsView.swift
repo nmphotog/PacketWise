@@ -12,6 +12,8 @@ final class PortsModel {
     private(set) var rows: [Row] = []
     private(set) var isRunning = false
     private(set) var errorText: String?
+    /// The one address every port is checked on (a name is resolved once, before the first probe).
+    private(set) var checkedAddress: String?
     private var task: Task<Void, Never>?
 
     struct Row: Identifiable {
@@ -56,6 +58,7 @@ final class PortsModel {
         let host = target.trimmingCharacters(in: .whitespaces)
         guard !host.isEmpty, case .success(let ports) = parsed else { return }
         errorText = nil
+        checkedAddress = nil
         rows = ports.map { Row(port: $0) }
         isRunning = true
         let timeout = Duration.seconds(timeoutSeconds)
@@ -64,13 +67,23 @@ final class PortsModel {
         let seconds = timeoutSeconds
         task = Task {
             var mine = ports.map { Row(port: $0) }
-            let watcher = await RejectWatcher.start(host: host)
+            // Resolve once: every port goes to the same IPv4 address, the one the reject watcher listens for.
+            guard let address = await Identify.resolve(host) else {
+                if current == run {
+                    errorText = "Couldn't find an IPv4 address for \(host)."
+                    rows = []
+                    isRunning = false
+                }
+                return
+            }
+            if current == run { checkedAddress = address }
+            let watcher = await RejectWatcher.start(host: address)
             // One host, its ports in parallel under the Courier's limits.
             await withTaskGroup(of: PortOutcome.self) { group in
                 for port in ports {
                     group.addTask {
-                        let r = try? await Courier.shared.send(ActivityEntry(proto: .tcp, destination: host, port: port), run: run) {
-                            await TCPProbe.connect(host: host, port: port, timeout: timeout)
+                        let r = try? await Courier.shared.send(ActivityEntry(proto: .tcp, destination: address, port: port), run: run) {
+                            await TCPProbe.connect(host: address, port: port, timeout: timeout)
                         }
                         return PortOutcome(port, r)
                     }
@@ -120,6 +133,10 @@ struct PortsView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 setup
+                if let e = model.errorText {
+                    Text(e).font(.footnote).foregroundStyle(.orange).frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(16).background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 20))
+                }
                 if !model.rows.isEmpty { results }
             }
             .padding(16)
@@ -221,6 +238,9 @@ struct PortsView: View {
     private var results: some View {
         let c = model.counts
         return VStack(alignment: .leading, spacing: 10) {
+            if let a = model.checkedAddress, a != model.target.trimmingCharacters(in: .whitespaces) {
+                Text(verbatim: "Checking \(a)").font(.caption.monospaced()).foregroundStyle(.secondary)
+            }
             HStack(spacing: 14) {
                 countLabel(c.open, "open", .green)
                 countLabel(c.closed, "closed", .secondary)
