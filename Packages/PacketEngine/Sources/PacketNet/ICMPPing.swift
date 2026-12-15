@@ -166,12 +166,14 @@ final class ICMPSocket: @unchecked Sendable {
             }
             guard n > 0, let m = ICMPCodec.parse(Array(buf.prefix(n))) else { continue }
             let fromText = Self.text(from.sin_addr)
-            if m.type == ICMPCodec.echoReply && m.sequence == seq {
+            // Only our own echo counts: the reply must come from the target, and an error must quote a
+            // datagram we sent to the target. Another tool pinging elsewhere can't be mistaken for an answer.
+            if m.type == ICMPCodec.echoReply && m.sequence == seq && fromText == address {
                 let rtt = clock.now - start
                 let rttMs = rtt.inMilliseconds
                 return PingReply(sequence: sequence, rttMs: rttMs, ttl: m.ipTTL, ipID: m.ipID, from: fromText, problem: nil)
             }
-            if m.embeddedSequence == seq {
+            if m.embeddedSequence == seq, m.embeddedDestination == nil || m.embeddedDestination == IPv4Address.parse(address) {
                 if m.type == ICMPCodec.timeExceeded { return fail("TTL exceeded", from: fromText) }
                 if m.type == ICMPCodec.unreachable { return fail("unreachable (code \(m.code))", from: fromText) }
             }
