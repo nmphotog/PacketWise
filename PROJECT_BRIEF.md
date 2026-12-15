@@ -119,6 +119,8 @@ The rules are a default, not a wall. Where a real need runs against one, the rul
 - [ ] **Exports are sensitive.** Diagrams, reports and logs are a map of a network: local unless the user shares them, with a short "handle like credentials" note; SSO assertions never stored by default.
 - [ ] **Logged.** The tool's traffic appears in the activity log.
 
+- [ ] **Secrets come in one narrow way.** Client identities (mTLS) are accepted only as password-protected `.p12` files, held in memory until PacketWise quits, never written to disk or the keychain. No PEM in any form: no bare or encrypted key files, no PEM certificates. Fewer ways in means fewer ways for key material to leak into a query, a log or an export (owner, 2026-12-15).
+
 **Qualifications granted so far**
 - **HTTP "Ignore certificate errors"** (curl's `-k`; owner, 2026-12-15). Needed for field gear with self-signed certificates. Qualified: off by default, applies to that one request only, the result is marked in orange, and the request is logged as insecure.
 
