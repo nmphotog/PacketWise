@@ -265,6 +265,8 @@ struct SitesTab: View {
     var body: some View {
         NavigationStack {
             List {
+                Section { CurrentSiteCard() }
+                    .listRowInsets(EdgeInsets()).listRowBackground(Color.clear)
                 if sites.isEmpty {
                     ContentUnavailableView {
                         Label("No sites yet", systemImage: "mappin.and.ellipse")
@@ -314,13 +316,19 @@ struct SitesTab: View {
 
 struct SiteRow: View {
     let site: Site
+    @AppStorage(ActiveSite.idKey) private var activeID = ""
+    @AppStorage(ActiveSite.lastUseKey) private var lastUse = 0.0
 
     var body: some View {
         let visits = Visits.group(site.runs, date: \.startedAt)
         VStack(alignment: .leading, spacing: 2) {
             HStack(spacing: 6) {
                 Text(site.name).font(.body)
-                if ActiveSite.id == site.id { Text("working here").font(.caption.weight(.semibold)).foregroundStyle(.tint) }
+                if activeID == site.id.uuidString && ActiveSite.isLive(lastUse: lastUse) {
+                    Spacer()
+                    Image(systemName: "checkmark").font(.body.weight(.bold)).foregroundStyle(.tint)
+                        .accessibilityLabel("Current site")
+                }
             }
             Group {
                 if let last = visits.first?.first?.startedAt {

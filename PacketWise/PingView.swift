@@ -77,6 +77,7 @@ struct PingView: View {
         }
         .background(Color(.systemGroupedBackground))
         .navigationTitle("Ping")
+        .siteChip()
         .navigationBarTitleDisplayMode(.inline)
         .safeAreaInset(edge: .bottom) {
             ActionButton(title: model.isRunning ? "Stop" : "Start", isStop: model.isRunning,

@@ -128,6 +128,7 @@ struct TraceView: View {
         }
         .background(Color(.systemGroupedBackground))
         .navigationTitle("Trace")
+        .siteChip()
         .navigationBarTitleDisplayMode(.inline)
         .scrollDismissesKeyboard(.interactively)
         .onDisappear { model.stop() }

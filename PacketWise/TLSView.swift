@@ -73,6 +73,7 @@ struct TLSView: View {
         }
         .background(Color(.systemGroupedBackground))
         .navigationTitle("TLS")
+        .siteChip()
         .navigationBarTitleDisplayMode(.inline)
         .scrollDismissesKeyboard(.interactively)
         .safeAreaInset(edge: .bottom) {

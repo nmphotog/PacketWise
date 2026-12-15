@@ -145,6 +145,7 @@ struct PortsView: View {
         }
         .background(Color(.systemGroupedBackground))
         .navigationTitle("Ports")
+        .siteChip()
         .navigationBarTitleDisplayMode(.inline)
         .scrollDismissesKeyboard(.interactively)
         .onDisappear { model.stop() }

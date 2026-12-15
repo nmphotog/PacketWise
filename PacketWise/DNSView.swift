@@ -195,6 +195,7 @@ struct DNSView: View {
         }
         .background(Color(.systemGroupedBackground))
         .navigationTitle("DNS")
+        .siteChip()
         .navigationBarTitleDisplayMode(.inline)
         .scrollDismissesKeyboard(.interactively)
         .safeAreaInset(edge: .bottom) {

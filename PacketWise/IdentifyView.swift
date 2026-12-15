@@ -71,6 +71,7 @@ struct IdentifyView: View {
         }
         .background(Color(.systemGroupedBackground))
         .navigationTitle("Identify")
+        .siteChip()
         .navigationBarTitleDisplayMode(.inline)
         .scrollDismissesKeyboard(.interactively)
         .safeAreaInset(edge: .bottom) {

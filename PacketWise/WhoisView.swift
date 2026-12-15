@@ -86,6 +86,7 @@ struct WhoisView: View {
         }
         .background(Color(.systemGroupedBackground))
         .navigationTitle("Whois")
+        .siteChip()
         .navigationBarTitleDisplayMode(.inline)
         .scrollDismissesKeyboard(.interactively)
         .safeAreaInset(edge: .bottom) {

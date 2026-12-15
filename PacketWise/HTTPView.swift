@@ -75,6 +75,7 @@ struct HTTPView: View {
         }
         .background(Color(.systemGroupedBackground))
         .navigationTitle("HTTP")
+        .siteChip()
         .navigationBarTitleDisplayMode(.inline)
         .scrollDismissesKeyboard(.interactively)
         .safeAreaInset(edge: .bottom) {
