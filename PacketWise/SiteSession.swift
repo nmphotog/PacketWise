@@ -67,6 +67,8 @@ struct SiteSessionState {
 // MARK: - Sites tab: the current site, pinned
 
 struct CurrentSiteCard: View {
+    /// Opens the site. A plain button, not a NavigationLink: inside a list row a link draws its own ›.
+    let open: (Site) -> Void
     @AppStorage(ActiveSite.idKey) private var activeID = ""
     @AppStorage(ActiveSite.lastUseKey) private var lastUse = 0.0
     @AppStorage(ActiveSite.startedKey) private var started = 0.0
@@ -97,7 +99,7 @@ struct CurrentSiteCard: View {
             Text(site.name).font(.title2.weight(.bold))
             Text(summary).font(.footnote).foregroundStyle(.secondary)
             HStack(spacing: 10) {
-                NavigationLink(value: site) {
+                Button { open(site) } label: {
                     Text("Open site").frame(maxWidth: .infinity).padding(.vertical, 10)
                         .background(Color(.tertiarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 12))
                 }

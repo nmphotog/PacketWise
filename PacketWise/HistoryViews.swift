@@ -261,11 +261,12 @@ struct SitesTab: View {
     @Query private var runs: [Run]
     @State private var naming = false
     @State private var newName = ""
+    @State private var path = NavigationPath()
 
     var body: some View {
-        NavigationStack {
+        NavigationStack(path: $path) {
             List {
-                Section { CurrentSiteCard() }
+                Section { CurrentSiteCard { path.append($0) } }
                     .listRowInsets(EdgeInsets()).listRowBackground(Color.clear)
                 if sites.isEmpty {
                     ContentUnavailableView {
@@ -332,7 +333,7 @@ struct SiteRow: View {
             }
             Group {
                 if let last = visits.first?.first?.startedAt {
-                    Text("Last visit \(last.formatted(.relative(presentation: .named))) · \(visits.count) visit\(visits.count == 1 ? "" : "s") · \(site.runs.count) runs")
+                    Text("Last visit \(last.formatted(.relative(presentation: .named))) · \(visits.count) visit\(visits.count == 1 ? "" : "s") · \(site.runs.count) run\(site.runs.count == 1 ? "" : "s")")
                 } else {
                     Text("No runs yet")
                 }
