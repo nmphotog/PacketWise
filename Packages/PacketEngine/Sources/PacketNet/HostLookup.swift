@@ -21,15 +21,23 @@ public enum HostLookup {
     public static func ipv4(_ host: String) async throws -> String {
         var probe = in_addr()
         if inet_pton(AF_INET, host, &probe) == 1 { return host }
-        if let v4 = await first(host, family: AF_INET) { return v4 }
-        if await first(host, family: AF_INET6) != nil { throw HostLookupError.ipv6Only(host) }
+        if let v4 = try await first(host, family: AF_INET) { return v4 }
+        if try await first(host, family: AF_INET6) != nil { throw HostLookupError.ipv6Only(host) }
         throw HostLookupError.notFound(host)
     }
 
-    /// The first address of one family, as text; nil if there is none. getaddrinfo blocks, so it runs on GCD.
-    static func first(_ host: String, family: Int32) async -> String? {
-        await withCheckedContinuation { (cont: CheckedContinuation<String?, Never>) in
-            DispatchQueue.global(qos: .userInitiated).async { cont.resume(returning: lookup(host, family)) }
+    /// The first address of one family, as text; nil if there is none. getaddrinfo blocks and can't be
+    /// interrupted, so it runs on GCD; Stop doesn't wait for it: cancelling returns at once and the
+    /// lookup's late answer is dropped.
+    static func first(_ host: String, family: Int32) async throws -> String? {
+        let gate = LookupGate()
+        return try await withTaskCancellationHandler {
+            try await withCheckedThrowingContinuation { (cont: CheckedContinuation<String?, Error>) in
+                guard gate.arm(cont) else { return }
+                DispatchQueue.global(qos: .userInitiated).async { gate.finish(.success(lookup(host, family))) }
+            }
+        } onCancel: {
+            gate.finish(.failure(CancellationError()))
         }
     }
 
@@ -49,6 +57,36 @@ public enum HostLookup {
             inet_ntop(AF_INET6, &sin6.sin6_addr, &text, socklen_t(text.count))
         }
         return String(decoding: text.prefix { $0 != 0 }.map { UInt8(bitPattern: $0) }, as: UTF8.self)
+    }
+}
+
+/// Resumes a lookup's continuation exactly once: with the answer, or with CancellationError on Stop.
+final class LookupGate: @unchecked Sendable {
+    private let lock = NSLock()
+    private var continuation: CheckedContinuation<String?, Error>?
+    private var cancelled = false
+    private var done = false
+
+    /// Stores the continuation; if Stop already came, resumes it at once and returns false.
+    func arm(_ c: CheckedContinuation<String?, Error>) -> Bool {
+        let stopped: Bool = lock.withLock {
+            if cancelled { done = true; return true }
+            continuation = c
+            return false
+        }
+        if stopped { c.resume(throwing: CancellationError()) }
+        return !stopped
+    }
+
+    func finish(_ result: Result<String?, Error>) {
+        let c: CheckedContinuation<String?, Error>? = lock.withLock {
+            if case .failure = result { cancelled = true }
+            guard !done, let c = continuation else { return nil }
+            done = true
+            continuation = nil
+            return c
+        }
+        c?.resume(with: result)
     }
 }
 

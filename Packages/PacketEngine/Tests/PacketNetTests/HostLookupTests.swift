@@ -7,3 +7,12 @@ import Testing
     await #expect(throws: HostLookupError.notFound("nothing.invalid")) { try await HostLookup.ipv4("nothing.invalid") }
     #expect(HostLookupError.ipv6Only("v6.example").localizedDescription.contains("only IPv6"))
 }
+
+@Test func stopDoesNotWaitForTheLookup() async {
+    let clock = ContinuousClock()
+    let start = clock.now
+    let task = Task { try await HostLookup.ipv4("slow-\(UInt32.random(in: 0...UInt32.max)).invalid") }
+    task.cancel()
+    _ = try? await task.value
+    #expect(clock.now - start < .seconds(1))
+}
