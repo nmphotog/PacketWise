@@ -75,3 +75,12 @@ import Testing
     #expect(v.family == .linux)
     #expect(v.disagreeing == 0)
 }
+
+/// A PlayStation 5 (FreeBSD underneath) with every port closed: TTL 64 and a random IP ID fit Linux,
+/// BSD and Apple equally. The verdict must say so, not pick one.
+@Test func tiedSignsNameEveryFamilyWithLowConfidence() {
+    let v = IdentifyRules.verdict([IdentifyRules.fromTTL(64)!, IdentifyRules.fromIPID(.random)!])
+    #expect(v.confidence == .low)
+    #expect(v.alternatives.map(Set.init) == [.linux, .bsd, .apple])
+    #expect(v.label == "Unix-like (Linux, BSD or Apple)")
+}

@@ -40,8 +40,17 @@ public struct Verdict: Codable, Sendable, Equatable {
     public var confidence: Confidence
     public var agreeing: Int
     public var disagreeing: Int
+    /// Set when the evidence fits several families equally: the verdict names them all, never just one.
+    public var alternatives: [DeviceFamily]? = nil
 
     public var label: String {
+        if let alts = alternatives, alts.count > 1 {
+            let names = alts.map(\.rawValue)
+            let list = names.count == 2 ? names.joined(separator: " or ")
+                : names.dropLast().joined(separator: ", ") + " or " + names.last!
+            let unixLike: Set<DeviceFamily> = [.linux, .bsd, .apple]
+            return Set(alts).isSubset(of: unixLike) ? "Unix-like (\(list))" : list
+        }
         guard let family else { return "Unknown" }
         return detail.map { "\(family.rawValue) · \($0)" } ?? family.rawValue
     }
@@ -237,11 +246,25 @@ public enum IdentifyRules {
         }
         let agreeing = scored.filter { $0.supports.contains(best) }
         let disagreeing = scored.filter { !$0.supports.contains(best) }
+
+        // A tie means the signs can't tell these families apart: say all of them, with low confidence.
+        let top = score[best]!
+        let tied = DeviceFamily.allCases.filter { score[$0] == top }
+        if tied.count > 1 {
+            return Verdict(family: best, detail: nil, confidence: .low, agreeing: agreeing.count,
+                           disagreeing: disagreeing.count, alternatives: tied)
+        }
+
+        // Medium or High needs at least one sign that rules out the runner-up. Signs that fit the
+        // runner-up just as well (TTL 64, a random IP ID) can agree, but can't decide.
+        let runnerUp = score.filter { $0.key != best }.max { $0.value < $1.value }?.key
+        let decides = runnerUp.map { r in agreeing.contains { !$0.supports.contains(r) } } ?? true
         let detail = agreeing.filter { $0.detail != nil }.max { $0.weight < $1.weight }?.detail
         let hasStrong = agreeing.contains { $0.weight == .strong }
         let strongAgainst = disagreeing.contains { $0.weight == .strong }
         let confidence: Verdict.Confidence
-        if hasStrong && agreeing.count >= 2 && !strongAgainst && disagreeing.count <= 1 { confidence = .high }
+        if !decides { confidence = .low }
+        else if hasStrong && agreeing.count >= 2 && !strongAgainst && disagreeing.count <= 1 { confidence = .high }
         else if (hasStrong || agreeing.count >= 2) && !strongAgainst { confidence = .medium }
         else { confidence = .low }
         return Verdict(family: best, detail: detail, confidence: confidence, agreeing: agreeing.count, disagreeing: disagreeing.count)
