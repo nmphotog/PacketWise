@@ -74,6 +74,15 @@ enum RunSummary {
         case .identify:
             guard let r = try? d.decode(IdentifyReport.self, from: data) else { return nil }
             return r.verdict.confidence == .none ? "no clear answer" : "\(r.verdict.label) · \(r.verdict.confidence.rawValue.lowercased())"
+        case .tls:
+            guard let r = try? d.decode(TLSReport.self, from: data) else { return nil }
+            guard let v = r.version else { return r.chain.isEmpty ? r.error : "handshake failed" }
+            var parts = [v, r.trusted ? "trusted" : "not trusted"]
+            if let leaf = r.chain.first?.summary {
+                let days = Int((TimeInterval(leaf.notAfter) - run.startedAt.timeIntervalSince1970) / 86_400)
+                parts.append(days < 0 ? "expired" : "expires in \(days) days")
+            }
+            return parts.joined(separator: " · ")
         case .http:
             guard let r = try? d.decode(HTTPReport.self, from: data) else { return nil }
             guard let s = r.status else { return r.error }
@@ -150,7 +159,7 @@ struct HistoryTab: View {
     @State private var filter: ToolKind?
     @State private var search = ""
 
-    private static let filters: [ToolKind] = [.discovery, .ping, .trace, .ports, .dns, .http, .whois, .identify]
+    private static let filters: [ToolKind] = [.discovery, .ping, .trace, .ports, .dns, .http, .tls, .whois, .identify]
 
     private var shown: [Run] {
         let q = search.trimmingCharacters(in: .whitespaces)
@@ -646,6 +655,10 @@ struct RunResultsSection: View {
             case .identify:
                 if let r = try? d.decode(IdentifyReport.self, from: data) {
                     Section { IdentifyResultView(report: r).listRowInsets(EdgeInsets()).listRowBackground(Color.clear) }
+                }
+            case .tls:
+                if let r = try? d.decode(TLSReport.self, from: data) {
+                    Section { TLSResultView(report: r).listRowInsets(EdgeInsets()).listRowBackground(Color.clear) }
                 }
             case .http:
                 if let r = try? d.decode(HTTPReport.self, from: data) {

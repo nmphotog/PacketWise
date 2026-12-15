@@ -58,7 +58,7 @@ enum ToolID: String, CaseIterable, Identifiable, Hashable {
     var caption: String? { self == .http ? "curl-style requests" : nil }
 
     /// Built and usable today; the rest show a "coming" screen.
-    var isAvailable: Bool { [.discover, .ping, .trace, .ports, .dns, .identify, .http, .whois, .subnet].contains(self) }
+    var isAvailable: Bool { [.discover, .ping, .trace, .ports, .dns, .identify, .http, .tls, .whois, .subnet].contains(self) }
 
     static let diagnose: [ToolID] = [.discover, .ping, .trace, .ports, .dns, .identify]
     static let inspect: [ToolID] = [.http, .tls, .whois, .subnet]
@@ -98,8 +98,8 @@ struct ToolsHome: View {
                 case .whois: WhoisView(systemResolvers: snapshot.dnsServers)
                 case .identify: IdentifyView(target: snapshot.gateways.first ?? "")
                 case .http: HTTPView()
+                case .tls: TLSView()
                 case .ports: PortsView(defaultTarget: snapshot.gateways.first ?? "")
-                default: ComingSoonView(tool: tool)
                 }
             }
             .task { snapshot = await NetworkSnapshot.current() }

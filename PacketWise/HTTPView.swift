@@ -262,6 +262,10 @@ struct HTTPResultView: View {
             row("Version", t.version.map { $0 + (t.deprecatedVersion ? " (deprecated)" : "") }, warn: t.deprecatedVersion)
             row("Cipher", t.cipher)
             row("Trust", t.trusted ? "Trusted" : (t.trustProblem ?? "Not trusted"), warn: !t.trusted)
+            if let u = URL(string: report.finalURL ?? report.url), let host = u.host() {
+                let target = host.contains(":") ? "[\(host)]:\(u.port ?? 443)" : "\(host):\(u.port ?? 443)"
+                NavigationLink { TLSView(target: target) } label: { Text("Inspect TLS ›") }.font(.footnote)
+            }
             if !t.chain.isEmpty {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Chain").font(.footnote).foregroundStyle(.secondary)

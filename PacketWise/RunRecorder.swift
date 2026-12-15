@@ -136,6 +136,8 @@ enum Payload {
 
     struct WhoisParams: Codable { var query: String; var kind: String }
     struct IdentifyParams: Codable { var target: String; var ports: [UInt16] }
+    /// The client certificate is recorded by its subject only.
+    struct TLSParams: Codable { var host: String; var port: UInt16; var serverName: String?; var clientCertificate: String? }
     /// Secret header values are redacted and the body is kept only as a size.
     struct HTTPParams: Codable { var url: String; var method: String; var headers: [HTTPHeader]; var bodyBytes: Int
         var followRedirects: Bool; var ignoreCertificateErrors: Bool }

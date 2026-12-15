@@ -213,6 +213,9 @@ struct IdentifyResultView: View {
                     if let url = Self.webURL(report.address, p.port) {
                         NavigationLink { HTTPView(url: url) } label: { Text("Open in HTTP ›") }.font(.footnote)
                     }
+                    if [443, 8443].contains(p.port) {
+                        NavigationLink { TLSView(target: "\(report.address):\(p.port)") } label: { Text("Inspect TLS ›") }.font(.footnote)
+                    }
                 }
             }
             if !closed.isEmpty { Text("Closed: " + closed.joined(separator: ", ")).font(.caption).foregroundStyle(.secondary) }
