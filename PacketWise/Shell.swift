@@ -61,7 +61,8 @@ enum ToolID: String, CaseIterable, Identifiable, Hashable {
     var isAvailable: Bool { [.discover, .ping, .trace, .ports, .dns, .identify, .http, .tls, .whois, .subnet].contains(self) }
 
     static let diagnose: [ToolID] = [.discover, .ping, .trace, .ports, .dns, .identify]
-    static let inspect: [ToolID] = [.http, .tls, .whois, .subnet]
+    /// Tools send packets; offline maths lives in the Calcs tab (owner, 2026-12-15), so Subnet has no tile here.
+    static let inspect: [ToolID] = [.http, .tls, .whois]
 }
 
 struct ToolsHome: View {
