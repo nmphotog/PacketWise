@@ -134,12 +134,13 @@ The other half of the posture: a hostile network must not be able to use PacketW
 **Data-at-rest policy (decided 2026-12-14, guiding policy)**
 - **File protection:** the store, activity logs and exports use Complete protection (`NSFileProtectionComplete`): unreadable whenever the phone is locked.
 - **No extra app-level encryption** on top of iOS's. Revisit only if a customer requires it.
-- **Wipe:** users can wipe scan history. "Wipe all history" deletes the store file and creates a fresh one; deleting the file destroys its per-file key, so this is a cryptographic erase. Deleting a single site uses SQLite secure delete, then compacts the database. No overwrite passes: flash wear levelling makes them meaningless.
+- **Wipe:** users can wipe scan history. "Wipe all history" deletes the store file (and any "Unreadable" copies the loader set aside) and starts a fresh one; deleting the file destroys its per-file key, so this is a cryptographic erase. Other deletions (a site, a run) are erased the same way: the data being kept is written into a brand-new file (`VACUUM INTO`), the old file is deleted, and its key goes with it (`StoreMaintenance.rebuild`; replaced the earlier secure-delete plan, which would have left deleted rows in a file whose key still exists). No overwrite passes: flash wear levelling makes them meaningless.
 - **Publish the method openly:** a plain "How PacketWise erases your data" page on the website and in Settings. It states the method and its limit: a wipe cannot reach a backup made before it. Every claim on that page must be true.
 - **Integrity:** SHA-256 for each saved run and in every export manifest. Signing handoff reports with a user certificate is a later option.
 
-**Open decisions**
-- Backups: include the store in device backups, or exclude it.
+- **Backups:** off by default. The store's folder is excluded from iCloud and computer backups until the user turns on "Include in backups" (decided 2026-12-14). No iCloud capability needed; app-managed backup copies are not planned.
+- **History and Sites** (decided 2026-12-14): runs are kept 90 days or 500 runs, whichever is larger; runs more than 4 hours apart start a new visit; deleting a site keeps its runs as Unfiled by default. Integrity: `Run.sha256` (schema V2), checked on open and export; a mismatch is shown, never repaired. Simulated size: about 12 KB per typical run, about 6 MB for 500.
+- **Diagram** may become a separate one-time purchase (never a subscription); decide when it exists.
 
 **To check before App Store submission:** Apple's current App Review guidance on network scanning and security tools (not yet researched).
 

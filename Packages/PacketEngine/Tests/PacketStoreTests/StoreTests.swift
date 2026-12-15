@@ -83,6 +83,8 @@ private func tempDir() throws -> URL {
     #expect(Set(run.hosts.map(\.address)) == ["192.0.2.1", "2001:db8::1"])
     #expect(run.hosts.first { $0.family == 6 }?.names.first?.source == .bonjour)
 
+    #expect(run.sha256 == nil)   // V1 had no checksum; migration leaves it unset ("unsealed")
+
     let exports = try ctx.fetch(FetchDescriptor<ExportRecord>())
     #expect(exports.first?.files.first?.sha256.count == 64)
 }

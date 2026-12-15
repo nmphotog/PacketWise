@@ -56,7 +56,7 @@ public enum StoreLoader {
     }
 
     public static func open(at url: URL) throws -> ModelContainer {
-        let schema = Schema(versionedSchema: PacketWiseSchemaV1.self)
+        let schema = Schema(versionedSchema: PacketWiseSchema.self)
         let config = ModelConfiguration(schema: schema, url: url, cloudKitDatabase: .none)
         return try ModelContainer(for: schema, migrationPlan: PacketWiseMigrationPlan.self, configurations: config)
     }
@@ -77,7 +77,7 @@ public enum StoreLoader {
     }
 
     private static func inMemory() -> ModelContainer {
-        let schema = Schema(versionedSchema: PacketWiseSchemaV1.self)
+        let schema = Schema(versionedSchema: PacketWiseSchema.self)
         let config = ModelConfiguration(schema: schema, isStoredInMemoryOnly: true)
         do {
             return try ModelContainer(for: schema, configurations: config)

@@ -155,17 +155,3 @@ public enum PacketWiseSchemaV1: VersionedSchema {
         public init(name: String, sha256: String, bytes: Int) { self.name = name; self.sha256 = sha256; self.bytes = bytes }
     }
 }
-
-// MARK: - Current names (point at the newest schema; screens use these)
-
-public typealias Site = PacketWiseSchemaV1.Site
-public typealias Run = PacketWiseSchemaV1.Run
-public typealias HostObservation = PacketWiseSchemaV1.HostObservation
-public typealias ExportRecord = PacketWiseSchemaV1.ExportRecord
-
-// MARK: - Migration plan (V1 only so far; each new version adds a stage here)
-
-public enum PacketWiseMigrationPlan: SchemaMigrationPlan {
-    public static var schemas: [any VersionedSchema.Type] { [PacketWiseSchemaV1.self] }
-    public static var stages: [MigrationStage] { [] }
-}
