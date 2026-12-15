@@ -32,7 +32,7 @@ Formerly NetMapper Air (renamed 2026-12-14 to avoid confusion with Nmap, "the Ne
 - [ ] Tools-based app structure. **Home screen = direction A, "Toolbox"** (2026-12-14): current-network card on top, tool grid below, tabs Tools / Sites / History / Calcs. Mirrors TerraGlyph's dashboard. Direction B (network health) becomes the network card's detail view; direction C (job runbook) lives under Sites. Mockups: claude.ai design canvas "PacketWise UI directions".
 - [ ] Appearance (light/dark/system) and text-size settings
 - [x] Courier: app-wide politeness, per-run activity log, queue time excluded from latency (2026-12-14)
-- [ ] Apply for Apple's multicast networking entitlement (long lead time)
+- [x] Apply for Apple's multicast networking entitlement (long lead time): **requested 2026-12-15** for SSDP/UPnP discovery, Wake-on-LAN and ff02::1 all-nodes discovery, all user-initiated, link-local and rate-limited. Waiting on Apple; when granted it shows as a capability on the App ID and the provisioning profile needs regenerating.
 - [x] **Feasibility spike** on a real iPhone (iOS 27, Wi-Fi), 2026-12-14. All in user space, no raw sockets:
 
   | Capability | Result |
