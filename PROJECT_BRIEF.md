@@ -162,7 +162,7 @@ MAC addresses and vendor lookup (except via EUI-64), ARP/neighbor tables, LLDP/C
 - Anything executable outside the Xcode project needs the owner's approval first.
 - Build must be clean before any commit.
 - **Test in Release before archiving:** one run from Xcode with the scheme's Run configuration set to Release, then back to Debug. Debug builds can hide memory bugs that the optimizer exposes (2026-12-14: DNS results lost and DNS All crashing in TestFlight build 60, clean in Debug).
-- **Task groups return small values or one reference, never large structs.** Wrap a big result (a parsed response, an error existential) in a final class, as `DNSOutcome` does. Same 2026-12-14 bug: large values returned through a task group were lost or corrupted memory in the optimized build; Ports, returning a few bytes, was fine.
+- **Task groups return small values or one reference, never large structs.** Wrap a big result (a parsed response, an error existential) in a final class, as `DNSOutcome` does. Same 2026-12-14 bug: large values returned through a task group were lost or corrupted memory in the optimized build; Ports, returning a few bytes, was fine. Confirmed the same night: a Release build with only the tuple restored lost results again, and the debugger caught the fault live (`EXC_BAD_ACCESS` in `swift::AsyncTask::completeFuture`, jump to `0x900000000194bfeb`, the same address as the TestFlight crash). Likely a code-generation bug in the compiler or concurrency runtime, not yet proven; owner filing with Apple (standalone repro `TaskGroupLargeResultRepro.swift`).
 
 ## Open items
 - Review the TerraGlyph retrospective for lessons before Phase 0 code.
