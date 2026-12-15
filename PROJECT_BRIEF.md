@@ -23,6 +23,14 @@ Formerly NetMapper Air (renamed 2026-12-14 to avoid confusion with Nmap, "the Ne
 5. **Workflow is optional.** Sites, runbooks and reports are there for those who want them; a quick ping never requires them.
 6. **Targeted, not sweeping.** Fingerprinting uses normal client behavior (one expected connection to a host and port the user picks), never a brute sweep of a network the user doesn't own or manage.
 
+## Path to release (owner, 2026-12-15)
+The order from here. Each phase finishes before the next starts.
+1. **Core solid.** Every tool works every time. A reliability audit, tool by tool: the network changing mid-run (Wi-Fi to cellular, VPN, captive portal); IPv6-only, cellular-only and no-gateway networks; lock, background and Stop at every stage; timeouts and hostile replies, with every parser fuzzed; Release builds on the device as the real test; the task-group working rule checked everywhere. Findings ranked by severity, fixed and committed one at a time, plus a device test checklist for the owner.
+2. **Product lock and security review.** Back to our own standards before anything else ships: (a) does every tool still pass the checklist below, so it exists for good-faith network engineering and not for misuse; (b) a fresh look at PacketWise's own attack surface: anything a hostile network, server, certificate or file could use against the phone it runs on.
+3. **Finishing pass.** Up to Apple's standards: Human Interface Guidelines, accessibility, App Review guidelines, privacy manifest, iPad layout.
+4. **Assess an Android port.** A good first Android project: the protocols are standard; only the platform APIs differ.
+5. **Diagrams** (`.vsdx` that works in Visio, spike first), after the above.
+
 ## Roadmap (subject to change per feature)
 
 ### Phase 0 — Foundation
