@@ -114,6 +114,7 @@ enum Payload {
         var address: String; var name: String?; var bonjourName: String?; var netbiosName: String?
         var workgroup: String?; var mac: String?; var services: [String]; var latencyMs: Double?
         var foundBy: String?; var thisDevice: Bool
+        var ttl: Int? = nil
     }
     struct DiscoverOutput: Codable { var hosts: [DiscoverHost]; var summary: String }
 
@@ -134,6 +135,7 @@ enum Payload {
     struct PortsOutput: Codable { var rows: [PortRow] }
 
     struct WhoisParams: Codable { var query: String; var kind: String }
+    struct IdentifyParams: Codable { var target: String; var ports: [UInt16] }
 
     struct DNSParams: Codable { var name: String; var type: String; var servers: [String]; var forceTCP: Bool; var recursionDesired: Bool }
     struct DNSServerOut: Codable { var server: String; var rcode: String?; var flags: [String]; var rttMs: Double?

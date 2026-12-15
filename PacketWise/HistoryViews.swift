@@ -70,6 +70,9 @@ enum RunSummary {
             guard let o = try? d.decode(Payload.DNSOutput.self, from: data) else { return nil }
             let type = (try? d.decode(Payload.DNSParams.self, from: run.parametersJSON))?.type ?? ""
             return [type, o.servers.first?.rcode].compactMap { $0 }.joined(separator: " · ")
+        case .identify:
+            guard let r = try? d.decode(IdentifyReport.self, from: data) else { return nil }
+            return r.verdict.confidence == .none ? "no clear answer" : "\(r.verdict.label) · \(r.verdict.confidence.rawValue.lowercased())"
         case .whois:
             guard let r = whoisRecord(data) else { return nil }
             switch r.kind {
@@ -141,7 +144,7 @@ struct HistoryTab: View {
     @State private var filter: ToolKind?
     @State private var search = ""
 
-    private static let filters: [ToolKind] = [.discovery, .ping, .trace, .ports, .dns, .whois]
+    private static let filters: [ToolKind] = [.discovery, .ping, .trace, .ports, .dns, .whois, .identify]
 
     private var shown: [Run] {
         let q = search.trimmingCharacters(in: .whitespaces)
@@ -633,6 +636,10 @@ struct RunResultsSection: View {
                             }
                         }
                     }
+                }
+            case .identify:
+                if let r = try? d.decode(IdentifyReport.self, from: data) {
+                    Section { IdentifyResultView(report: r).listRowInsets(EdgeInsets()).listRowBackground(Color.clear) }
                 }
             case .whois:
                 if let r = whoisRecord(data) {

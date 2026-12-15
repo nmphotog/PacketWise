@@ -12,6 +12,8 @@ struct DiscoveredHost: Identifiable, Hashable {
     let address: UInt32
     var hostname: String?
     var latency: Double?
+    /// The ping reply's TTL: a free first guess at what the host is (no extra packets).
+    var ttl: Int?
     var isThisDevice = false
     /// Set when the host ignored ping and only TCP, UDP or Bonjour found it (a firewall), which is worth knowing.
     var foundBy: Discovery.Method?
@@ -39,6 +41,7 @@ struct DiscoveredHost: Identifiable, Hashable {
     /// The second line: what the device offers and how else it's known.
     var details: String? {
         var parts = Array(BonjourCatalog.labels(for: services).prefix(3))
+        if !isThisDevice, let ttl, let g = TTLHint.guess(ttl) { parts.append("TTL \(ttl) · \(g.short)") }
         if let workgroup { parts.append(workgroup) }
         if let mac { parts.append(mac) }
         if let hostname, hostname != displayName { parts.append(hostname) }
@@ -109,7 +112,7 @@ final class ScannerModel {
         let found = hosts.map { h in
             Payload.DiscoverHost(address: h.ip, name: h.hostname, bonjourName: h.bonjourName, netbiosName: h.netbiosName,
                                  workgroup: h.workgroup, mac: h.mac, services: h.services, latencyMs: h.latency,
-                                 foundBy: h.foundBy?.rawValue ?? (h.isThisDevice ? nil : "ICMP"), thisDevice: h.isThisDevice)
+                                 foundBy: h.foundBy?.rawValue ?? (h.isThisDevice ? nil : "ICMP"), thisDevice: h.isThisDevice, ttl: h.ttl)
         }
         let observations = hosts.filter { !$0.isThisDevice }.map { h in
             var names: [HostName] = []
@@ -141,7 +144,7 @@ final class ScannerModel {
         status = "Sweeping \(allTargets.count) addresses (ICMP)…"
         let hits = (try? await ICMPSweep.run(targets: allTargets.map(IPv4.string), run: runID)) ?? []
         for h in hits {
-            if let a = IPv4Address.parse(h.address) { add(a, latency: h.rttMs) }
+            if let a = IPv4Address.parse(h.address) { add(a, latency: h.rttMs, ttl: h.ttl) }
         }
         let icmpTime = ContinuousClock.now - started
         await resolveNames(hosts.filter { $0.hostname == nil }.map(\.address))
@@ -238,11 +241,12 @@ final class ScannerModel {
 
     private static func secs(_ d: Duration) -> String { String(format: "%.1f s", d.inSeconds) }
 
-    private func add(_ ip: UInt32, latency: Double, foundBy: Discovery.Method? = nil) {
+    private func add(_ ip: UInt32, latency: Double, foundBy: Discovery.Method? = nil, ttl: Int? = nil) {
         if let i = hosts.firstIndex(where: { $0.address == ip }) {
             hosts[i].latency = latency
+            if let ttl { hosts[i].ttl = ttl }
         } else {
-            hosts.append(DiscoveredHost(address: ip, latency: latency, foundBy: foundBy))
+            hosts.append(DiscoveredHost(address: ip, latency: latency, ttl: ttl, foundBy: foundBy))
             hosts.sort { $0.address < $1.address }
         }
     }

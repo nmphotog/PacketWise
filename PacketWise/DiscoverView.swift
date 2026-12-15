@@ -143,6 +143,9 @@ struct DiscoverView: View {
 
     private var hostList: some View {
         List(model.hosts) { h in
+            NavigationLink {
+                IdentifyView(target: h.ip, bonjourName: h.bonjourName, bonjourTypes: h.services)
+            } label: {
             HStack(spacing: 12) {
                 Image(systemName: h.symbol)
                     .font(.title3)
@@ -174,6 +177,8 @@ struct DiscoverView: View {
                     .font(.subheadline.monospacedDigit())
                     .foregroundStyle(.secondary)
             }
+            }
+            .disabled(h.isThisDevice)
             .contextMenu {
                 Button {
                     UIPasteboard.general.string = h.ip
