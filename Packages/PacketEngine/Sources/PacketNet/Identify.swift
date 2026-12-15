@@ -168,17 +168,6 @@ public enum Identify {
 
     /// A name typed as the target becomes its first IPv4 address.
     public static func resolve(_ target: String) async -> String? {
-        if IPv4Address.parse(target) != nil { return target }
-        return await withCheckedContinuation { (c: CheckedContinuation<String?, Never>) in
-            DispatchQueue.global(qos: .userInitiated).async {
-                var hints = addrinfo(ai_flags: 0, ai_family: AF_INET, ai_socktype: SOCK_STREAM, ai_protocol: 0,
-                                     ai_addrlen: 0, ai_canonname: nil, ai_addr: nil, ai_next: nil)
-                var res: UnsafeMutablePointer<addrinfo>?
-                guard getaddrinfo(target, nil, &hints, &res) == 0, let first = res else { c.resume(returning: nil); return }
-                defer { freeaddrinfo(res) }
-                let a = first.pointee.ai_addr.withMemoryRebound(to: sockaddr_in.self, capacity: 1) { UInt32(bigEndian: $0.pointee.sin_addr.s_addr) }
-                c.resume(returning: IPv4.string(a))
-            }
-        }
+        try? await HostLookup.ipv4(target)
     }
 }

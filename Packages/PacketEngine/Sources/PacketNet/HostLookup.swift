@@ -1,0 +1,78 @@
+import Foundation
+import Darwin
+import PacketCore
+
+public enum HostLookupError: Error, Equatable, LocalizedError {
+    case notFound(String)
+    /// The name exists, but only with IPv6 addresses; these tools check IPv4 for now.
+    case ipv6Only(String)
+
+    public var errorDescription: String? {
+        switch self {
+        case .notFound(let h): "Couldn't find \(h). Check the name, or the network's DNS."
+        case .ipv6Only(let h): "\(h) has only IPv6 addresses. PacketWise checks IPv4 for now."
+        }
+    }
+}
+
+/// One place that turns what the user typed into an IPv4 address, and says why when it can't.
+public enum HostLookup {
+    /// An IPv4 literal is used as is; a name is resolved (A record) with getaddrinfo.
+    public static func ipv4(_ host: String) async throws -> String {
+        var probe = in_addr()
+        if inet_pton(AF_INET, host, &probe) == 1 { return host }
+        if let v4 = await first(host, family: AF_INET) { return v4 }
+        if await first(host, family: AF_INET6) != nil { throw HostLookupError.ipv6Only(host) }
+        throw HostLookupError.notFound(host)
+    }
+
+    /// The first address of one family, as text; nil if there is none. getaddrinfo blocks, so it runs on GCD.
+    static func first(_ host: String, family: Int32) async -> String? {
+        await withCheckedContinuation { (cont: CheckedContinuation<String?, Never>) in
+            DispatchQueue.global(qos: .userInitiated).async { cont.resume(returning: lookup(host, family)) }
+        }
+    }
+
+    static func lookup(_ host: String, _ family: Int32) -> String? {
+        var hints = addrinfo()
+        hints.ai_family = family
+        hints.ai_socktype = SOCK_STREAM
+        var res: UnsafeMutablePointer<addrinfo>?
+        guard getaddrinfo(host, nil, &hints, &res) == 0, let first = res else { return nil }
+        defer { freeaddrinfo(res) }
+        var text = [CChar](repeating: 0, count: Int(INET6_ADDRSTRLEN))
+        if family == AF_INET {
+            var sin = first.pointee.ai_addr.withMemoryRebound(to: sockaddr_in.self, capacity: 1) { $0.pointee }
+            inet_ntop(AF_INET, &sin.sin_addr, &text, socklen_t(text.count))
+        } else {
+            var sin6 = first.pointee.ai_addr.withMemoryRebound(to: sockaddr_in6.self, capacity: 1) { $0.pointee }
+            inet_ntop(AF_INET6, &sin6.sin6_addr, &text, socklen_t(text.count))
+        }
+        return String(decoding: text.prefix { $0 != 0 }.map { UInt8(bitPattern: $0) }, as: UTF8.self)
+    }
+}
+
+extension NetworkInterface {
+    /// True when Wi-Fi or Ethernet is up with IPv6 but no IPv4: Discover has nothing to sweep.
+    public static func ipv6OnlyLocal() -> Bool {
+        var head: UnsafeMutablePointer<ifaddrs>?
+        guard getifaddrs(&head) == 0 else { return false }
+        defer { freeifaddrs(head) }
+        var v4 = false, v6 = false
+        var ptr = head
+        while let p = ptr {
+            let ifa = p.pointee
+            ptr = ifa.ifa_next
+            guard String(cString: ifa.ifa_name).hasPrefix("en"), let addr = ifa.ifa_addr,
+                  Int32(ifa.ifa_flags) & IFF_UP != 0 else { continue }
+            if addr.pointee.sa_family == sa_family_t(AF_INET) { v4 = true }
+            if addr.pointee.sa_family == sa_family_t(AF_INET6) {
+                let sin6 = addr.withMemoryRebound(to: sockaddr_in6.self, capacity: 1) { $0.pointee }
+                let first = sin6.sin6_addr.__u6_addr.__u6_addr8.0
+                let second = sin6.sin6_addr.__u6_addr.__u6_addr8.1
+                if !(first == 0xFE && second & 0xC0 == 0x80) { v6 = true }   // ignore fe80::/10 link-local
+            }
+        }
+        return v6 && !v4
+    }
+}

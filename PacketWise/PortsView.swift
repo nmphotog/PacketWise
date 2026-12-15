@@ -68,9 +68,10 @@ final class PortsModel {
         task = Task {
             var mine = ports.map { Row(port: $0) }
             // Resolve once: every port goes to the same IPv4 address, the one the reject watcher listens for.
-            guard let address = await Identify.resolve(host) else {
-                if current == run {
-                    errorText = "Couldn't find an IPv4 address for \(host)."
+            let address: String
+            do { address = try await HostLookup.ipv4(host) } catch {
+                if current == run && !Task.isCancelled {
+                    errorText = error.localizedDescription
                     rows = []
                     isRunning = false
                 }

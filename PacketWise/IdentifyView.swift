@@ -27,8 +27,9 @@ final class IdentifyModel {
         report = nil; errorText = nil; isRunning = true
         let runID = UUID(), started = Date.now, name = bonjourName, types = bonjourTypes
         Task {
-            guard let address = await Identify.resolve(t) else {
-                errorText = "Couldn't find an IPv4 address for \(t)."
+            let address: String
+            do { address = try await HostLookup.ipv4(t) } catch {
+                errorText = error.localizedDescription
                 isRunning = false
                 return
             }

@@ -72,26 +72,9 @@ public enum ICMPPing {
         }
     }
 
-    /// An IPv4 literal is used as is; a name is resolved (A record) with getaddrinfo.
+    /// What the user typed, as an IPv4 address (see HostLookup for the reasons it can fail).
     static func resolveIPv4(_ host: String) async throws -> String {
-        var probe = in_addr()
-        if inet_pton(AF_INET, host, &probe) == 1 { return host }
-        return try await withCheckedThrowingContinuation { cont in
-            DispatchQueue.global(qos: .userInitiated).async {
-                var hints = addrinfo()
-                hints.ai_family = AF_INET
-                hints.ai_socktype = SOCK_DGRAM
-                var res: UnsafeMutablePointer<addrinfo>?
-                guard getaddrinfo(host, nil, &hints, &res) == 0, let first = res else {
-                    cont.resume(throwing: PingError.cannotResolve(host)); return
-                }
-                defer { freeaddrinfo(res) }
-                var sin = first.pointee.ai_addr.withMemoryRebound(to: sockaddr_in.self, capacity: 1) { $0.pointee }
-                var text = [CChar](repeating: 0, count: Int(INET_ADDRSTRLEN))
-                inet_ntop(AF_INET, &sin.sin_addr, &text, socklen_t(text.count))
-                cont.resume(returning: String(decoding: text.prefix { $0 != 0 }.map { UInt8(bitPattern: $0) }, as: UTF8.self))
-            }
-        }
+        try await HostLookup.ipv4(host)
     }
 }
 

@@ -84,7 +84,9 @@ final class ScannerModel {
     func start() {
         guard !isScanning else { return }
         guard let iface = NetworkInterface.primary() else {
-            status = "Connect to Wi-Fi to scan your network."
+            status = NetworkInterface.ipv6OnlyLocal()
+                ? "This network has IPv6 only. Discover scans IPv4 subnets for now."
+                : "Connect to Wi-Fi or Ethernet to scan your network."
             return
         }
         interface = iface
