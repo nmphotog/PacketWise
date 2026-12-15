@@ -24,3 +24,4 @@ public typealias ToolKind = PacketWiseSchemaV2.ToolKind
 public typealias RunStatus = PacketWiseSchemaV2.RunStatus
 public typealias NetworkContext = PacketWiseSchemaV2.NetworkContext
 public typealias HostName = PacketWiseSchemaV2.HostName
+public typealias ExportFile = PacketWiseSchemaV2.ExportFile

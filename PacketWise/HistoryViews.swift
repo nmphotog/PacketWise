@@ -158,6 +158,7 @@ struct HistoryTab: View {
     @Query(sort: \Run.startedAt, order: .reverse) private var runs: [Run]
     @State private var filter: ToolKind?
     @State private var search = ""
+    @State private var exportJob: ExportJob?
 
     private static let filters: [ToolKind] = [.discovery, .ping, .trace, .ports, .dns, .http, .tls, .whois, .identify]
 
@@ -214,6 +215,16 @@ struct HistoryTab: View {
             .navigationTitle("History")
             .searchable(text: $search, prompt: "Search targets, notes, sites")
             .navigationDestination(for: Run.self) { RunDetailView(run: $0) }
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("Export", systemImage: "square.and.arrow.up") {
+                        exportJob = ExportJob(runs: shown, title: filter.map { "\($0.title) runs" } ?? (search.isEmpty ? "History" : "History \(search)"))
+                    }
+                    .disabled(shown.isEmpty)
+                    .accessibilityHint("Exports the runs listed now")
+                }
+            }
+            .sheet(item: $exportJob) { ExportSheet(job: $0) }
         }
     }
 
@@ -307,7 +318,10 @@ struct SiteRow: View {
     var body: some View {
         let visits = Visits.group(site.runs, date: \.startedAt)
         VStack(alignment: .leading, spacing: 2) {
-            Text(site.name).font(.body)
+            HStack(spacing: 6) {
+                Text(site.name).font(.body)
+                if ActiveSite.id == site.id { Text("working here").font(.caption.weight(.semibold)).foregroundStyle(.tint) }
+            }
             Group {
                 if let last = visits.first?.first?.startedAt {
                     Text("Last visit \(last.formatted(.relative(presentation: .named))) · \(visits.count) visit\(visits.count == 1 ? "" : "s") · \(site.runs.count) runs")
@@ -341,6 +355,13 @@ struct SiteDetailView: View {
     @Environment(StoreHost.self) private var store
     @State private var confirmDelete = false
     @State private var eraseError: String?
+    @State private var exportJob: ExportJob?
+    @AppStorage(ActiveSite.idKey) private var activeID = ""
+    @AppStorage(ActiveSite.lastUseKey) private var lastUse = 0.0
+
+    private var workingHere: Bool {
+        activeID == site.id.uuidString && Date.now.timeIntervalSince1970 - lastUse < ActiveSite.window
+    }
 
     /// The two most recent Discover runs here on the same subnet, newest first.
     private var discoverPair: (newer: Run, older: Run?)? {
@@ -351,6 +372,17 @@ struct SiteDetailView: View {
 
     var body: some View {
         List {
+            Section {
+                if workingHere {
+                    Label("Working here: new runs are filed under \(site.name)", systemImage: "mappin.circle.fill")
+                        .foregroundStyle(.tint)
+                    Button("Stop working here") { ActiveSite.end() }
+                } else {
+                    Button { ActiveSite.start(site) } label: { Label("Work here", systemImage: "mappin.circle") }
+                }
+            } footer: {
+                Text("While you work here, every run you make is filed under this site. It ends by itself 4 hours after the last run.")
+            }
             Section("Notes") {
                 TextField("Where the closet is, who has the key…", text: $site.notes, axis: .vertical)
                     .lineLimit(2...6)
@@ -371,11 +403,20 @@ struct SiteDetailView: View {
                 }
             }
             Section {
+                Button { exportJob = ExportJob(runs: site.runs, title: site.name) } label: {
+                    Label("Export site…", systemImage: "square.and.arrow.up")
+                }
+                .disabled(site.runs.isEmpty)
+            } footer: {
+                Text("Every run filed here: JSON, CSV and a SHA-256 manifest, in one zip.")
+            }
+            Section {
                 Button("Delete site…", role: .destructive) { confirmDelete = true }
             }
         }
         .navigationTitle(site.name)
         .navigationBarTitleDisplayMode(.inline)
+        .sheet(item: $exportJob) { ExportSheet(job: $0) }
         .confirmationDialog("Delete \(site.name)?", isPresented: $confirmDelete, titleVisibility: .visible) {
             Button("Delete site, keep its runs as Unfiled", role: .destructive) { delete(withRuns: false) }
             if !site.runs.isEmpty {
@@ -428,6 +469,7 @@ struct SiteDetailView: View {
     }
 
     private func delete(withRuns: Bool) {
+        if workingHere { ActiveSite.end() }
         if withRuns { site.runs.forEach(context.delete) }
         context.delete(site)
         do {
@@ -456,11 +498,18 @@ struct SiteDetailView: View {
 struct VisitView: View {
     let title: String
     let runs: [Run]
+    @State private var exportJob: ExportJob?
 
     var body: some View {
         List(runs) { run in NavigationLink(value: run) { RunRow(run: run) } }
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("Export visit", systemImage: "square.and.arrow.up") { exportJob = ExportJob(runs: runs, title: title) }
+                }
+            }
+            .sheet(item: $exportJob) { ExportSheet(job: $0) }
     }
 }
 
@@ -470,6 +519,7 @@ struct RunDetailView: View {
     @Bindable var run: Run
     @Query(sort: \Site.name) private var sites: [Site]
     @State private var copied = false
+    @State private var exportJob: ExportJob?
 
     var body: some View {
         let integrity = RunIntegrity.check(run)
@@ -541,6 +591,14 @@ struct RunDetailView: View {
         }
         .navigationTitle(run.tool.title)
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                Button("Export", systemImage: "square.and.arrow.up") {
+                    exportJob = ExportJob(runs: [run], title: "\(run.tool.title) \(run.target)")
+                }
+            }
+        }
+        .sheet(item: $exportJob) { ExportSheet(job: $0) }
     }
 
     private func contextRow(_ label: String, _ value: String) -> some View {

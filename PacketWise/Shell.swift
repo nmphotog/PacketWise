@@ -75,6 +75,7 @@ struct ToolsHome: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 20) {
                     NetworkCard(snapshot: snapshot)
+                    ActiveSiteBanner()
                     ToolSection(title: "Diagnose", tools: ToolID.diagnose, minWidth: tileMinWidth)
                     ToolSection(title: "Inspect & plan", tools: ToolID.inspect, minWidth: tileMinWidth)
                 }

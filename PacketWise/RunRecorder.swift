@@ -36,9 +36,10 @@ enum RunRecorder {
         run.packetsSent = entries.count
         run.bytesSent = entries.reduce(0) { $0 + $1.bytes }
         run.hosts = hosts
-        RunIntegrity.seal(run)
+        RunIntegrity.seal(run)   // filing isn't covered by the digest, so the site can be set after
 
         let ctx = host.container.mainContext
+        run.site = ActiveSite.siteForNewRun(ctx)
         ctx.insert(run)
         prune(ctx)
         persist(ctx)
