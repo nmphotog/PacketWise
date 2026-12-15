@@ -108,6 +108,7 @@ final class TraceModel {
 
 struct TraceView: View {
     @State private var model: TraceModel
+    @Environment(\.scenePhase) private var scenePhase
     @State private var showAdvanced = false
     @AppStorage("traceOriginAS") private var originAS = false
     private let dnsServer: String?
@@ -130,6 +131,8 @@ struct TraceView: View {
         .navigationBarTitleDisplayMode(.inline)
         .scrollDismissesKeyboard(.interactively)
         .onDisappear { model.stop() }
+        // iOS suspends the app soon after it leaves the screen and may reclaim its sockets; stop cleanly and save the run as stopped.
+        .onChange(of: scenePhase) { _, phase in if phase == .background { if model.isRunning { model.stop() } } }
         .onAppear {
             if let dnsServer { model.dnsServer = dnsServer }
             model.originEnabled = originAS

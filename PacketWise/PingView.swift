@@ -60,6 +60,7 @@ final class PingModel {
 
 struct PingView: View {
     @State private var model: PingModel
+    @Environment(\.scenePhase) private var scenePhase
     @State private var showAdvanced = false
 
     init(defaultTarget: String) {
@@ -84,6 +85,8 @@ struct PingView: View {
         .scrollDismissesKeyboard(.interactively)
         .keyboardDone()
         .onDisappear { model.stop() }
+        // iOS suspends the app soon after it leaves the screen and may reclaim its sockets; stop cleanly and save the run as stopped.
+        .onChange(of: scenePhase) { _, phase in if phase == .background { if model.isRunning { model.stop() } } }
     }
 
     // MARK: Target, then Advanced

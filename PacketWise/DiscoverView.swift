@@ -6,6 +6,7 @@ import PacketNet
 /// The Discover tool: subnet sweep, list and map. Pushed from the Tools home.
 struct DiscoverView: View {
     @State private var model = ScannerModel()
+    @Environment(\.scenePhase) private var scenePhase
     @State private var mode: Mode = .list
     @State private var showAdvanced = false
     @AppStorage("discover.tcp") private var useTCP = true
@@ -48,6 +49,8 @@ struct DiscoverView: View {
         }
         // Like the other tools, a scan stops when you leave, so it never competes with them.
         .onDisappear { if model.isScanning { model.stop() } }
+        // iOS suspends the app soon after it leaves the screen and may reclaim its sockets; stop cleanly and save the run as stopped.
+        .onChange(of: scenePhase) { _, phase in if phase == .background { if model.isScanning { model.stop() } } }
         .onChange(of: useTCP) { model.options.tcp = useTCP }
         .onChange(of: useUDP) { model.options.udp = useUDP }
     }
