@@ -35,37 +35,51 @@ final class TraceModel {
         let opts = options
         let runID = UUID(), started = Date.now
         tracedLabel = opts.mode == .tcp ? "TCP \(opts.tcpPort)" : (opts.mode == .udp ? "UDP \(opts.udpBasePort)+" : "ICMP")
+        current = runID
         task = Task {
             var failure: String?
+            // This run's own results: a stopped run may still be draining while a new one starts.
+            var myHops: [TraceHop] = []
+            var myResolved: String?
             do {
                 for try await event in Traceroute.run(host: host, options: opts, run: runID) {
                     switch event {
-                    case .resolved(let r): resolved = r
+                    case .resolved(let r):
+                        myResolved = r
+                        if current == runID { resolved = r }
                     case .hop(let h):
-                        hops.append(h)
+                        myHops.append(h)
+                        guard current == runID else { continue }
+                        hops = myHops
                         for a in h.addresses where names[a] == nil { lookUp(a) }
                         if originEnabled { for a in h.addresses { lookUpOrigin(a) } }
                     }
                 }
             } catch is CancellationError {
             } catch {
-                errorText = error.localizedDescription
-                failure = errorText
+                if current == runID { errorText = error.localizedDescription }
+                failure = error.localizedDescription
             }
             let cancelled = Task.isCancelled
-            if !cancelled { isRunning = false }
-            record(host, opts, runID, started, cancelled: cancelled, failure)
+            if current == runID && !cancelled { isRunning = false }
+            record(host, opts, runID, started, cancelled: cancelled, failure, hops: myHops, resolved: myResolved)
         }
     }
 
-    private func record(_ host: String, _ o: TraceOptions, _ runID: UUID, _ started: Date, cancelled: Bool, _ failure: String?) {
+    /// The run the screen shows.
+    private var current = UUID()
+
+    private func record(_ host: String, _ o: TraceOptions, _ runID: UUID, _ started: Date, cancelled: Bool, _ failure: String?,
+                        hops: [TraceHop], resolved: String?) {
         let params = Payload.TraceParams(mode: o.mode.rawValue, tcpPort: o.tcpPort, udpBasePort: o.udpBasePort,
                                          firstHop: o.firstHop, maxHops: o.maxHops, probesPerHop: o.probesPerHop,
                                          timeoutMs: Payload.ms(o.timeout))
-        let names = self.names.filter { !$0.value.isEmpty }
+        let mine = Set(hops.flatMap(\.addresses))
+        let names = self.names.filter { !$0.value.isEmpty && mine.contains($0.key) }
+        let origins = self.origins.filter { !$0.value.isEmpty && mine.contains($0.key) }
         let out = Payload.TraceOutput(resolved: resolved,
                                       hops: hops.map { .init(ttl: $0.ttl, probes: $0.probes.map(Payload.TraceProbeOut.init)) },
-                                      names: names, origins: origins.isEmpty ? nil : origins.filter { !$0.value.isEmpty })
+                                      names: names, origins: origins.isEmpty ? nil : origins)
         Task { await RunRecorder.save(tool: .trace, target: host, startedAt: started, runID: runID,
                                       cancelled: cancelled, error: failure, parameters: params, output: out) }
     }

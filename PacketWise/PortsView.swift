@@ -48,6 +48,10 @@ final class PortsModel {
 
     func stop() { task?.cancel(); task = nil; isRunning = false }
 
+    /// The run the screen shows. A stopped run may still be draining; it keeps its own rows and
+    /// saves only those, and touches the screen only while it is still the current run.
+    private var current = UUID()
+
     func start() {
         let host = target.trimmingCharacters(in: .whitespaces)
         guard !host.isEmpty, case .success(let ports) = parsed else { return }
@@ -56,8 +60,10 @@ final class PortsModel {
         isRunning = true
         let timeout = Duration.seconds(timeoutSeconds)
         let run = UUID(), started = Date.now
+        current = run
         let seconds = timeoutSeconds
         task = Task {
+            var mine = ports.map { Row(port: $0) }
             let watcher = await RejectWatcher.start(host: host)
             // One host, its ports in parallel under the Courier's limits.
             await withTaskGroup(of: PortOutcome.self) { group in
@@ -70,21 +76,23 @@ final class PortsModel {
                     }
                 }
                 for await o in group {
-                    if let i = rows.firstIndex(where: { $0.port == o.port }) { rows[i].result = o.result }
+                    if let i = mine.firstIndex(where: { $0.port == o.port }) { mine[i].result = o.result }
+                    if current == run { rows = mine }
                 }
             }
             // A firewall reject arrives as ICMP alongside the "refused"; give the last one a moment.
             try? await Task.sleep(for: .milliseconds(150))
             if let watcher {
                 for (port, code) in await watcher.stop() {
-                    if let i = rows.firstIndex(where: { $0.port == port }), rows[i].result?.outcome == .closed {
-                        rows[i].rejectCode = code
+                    if let i = mine.firstIndex(where: { $0.port == port }), mine[i].result?.outcome == .closed {
+                        mine[i].rejectCode = code
                     }
                 }
+                if current == run { rows = mine }
             }
             let cancelled = Task.isCancelled
-            if !cancelled { isRunning = false }
-            let out = Payload.PortsOutput(rows: rows.map {
+            if current == run { isRunning = false }
+            let out = Payload.PortsOutput(rows: mine.map {
                 .init(port: $0.port, service: PortList.service($0.port),
                       outcome: $0.isRejected ? "rejected" : ($0.result?.outcome.rawValue ?? "not checked"),
                       rttMs: $0.result?.rtt.map(Payload.ms), rejectCode: $0.rejectCode)
