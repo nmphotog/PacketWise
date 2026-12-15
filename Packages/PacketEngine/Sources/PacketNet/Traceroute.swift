@@ -93,8 +93,9 @@ public enum Traceroute {
         }
     }
 
-    private static func trace(_ target: String, options: TraceOptions, run: UUID, courier: Courier,
+    private static func trace(_ target: String, options requested: TraceOptions, run: UUID, courier: Courier,
                               emit: (TraceHop) -> Void) async throws {
+        let options = udpPortsFit(requested)
         guard let targetValue = IPv4Address.parse(target) else { throw PingError.cannotResolve(target) }
         let listener = try ICMPSocket(ttl: nil, dontFragment: false)
         let book = TraceBook(target: target, targetValue: targetValue)
@@ -144,6 +145,14 @@ public enum Traceroute {
         }
         book.stop()
         await receiver.value
+    }
+
+    /// UDP probes use base, base+1, …: lower the base if the last one would pass 65535 and wrap.
+    static func udpPortsFit(_ o: TraceOptions) -> TraceOptions {
+        let probes = (max(o.firstHop, o.maxHops) - max(1, o.firstHop) + 1) * max(1, o.probesPerHop)
+        var fixed = o
+        if Int(o.udpBasePort) + probes - 1 > 65_535 { fixed.udpBasePort = UInt16(max(1, 65_536 - probes)) }
+        return fixed
     }
 
     /// Sends one probe; returns its key and, for UDP and TCP, the socket to watch.

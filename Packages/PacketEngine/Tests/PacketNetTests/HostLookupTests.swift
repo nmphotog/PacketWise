@@ -16,3 +16,11 @@ import Testing
     _ = try? await task.value
     #expect(clock.now - start < .seconds(1))
 }
+
+@Test func traceUDPPortsNeverWrap() {
+    var o = TraceOptions()
+    o.udpBasePort = 65_500; o.maxHops = 64; o.probesPerHop = 5
+    let f = Traceroute.udpPortsFit(o)
+    #expect(Int(f.udpBasePort) + 64 * 5 - 1 == 65_535)
+    #expect(Traceroute.udpPortsFit(TraceOptions()).udpBasePort == 33_434)
+}
