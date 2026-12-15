@@ -361,7 +361,17 @@ struct ActionButton: View {
         .tint(isStop ? .red : .accentColor)
         .disabled(disabled)
         .frame(maxWidth: .infinity)
+        .padding(.top, 28)
         .padding(.bottom, 8)
+        // Content scrolling up fades out before it reaches the button instead of sliding under it.
+        // The fade is part of the inset, so at the end of a scroll the last line clears the button.
+        .background {
+            LinearGradient(stops: [.init(color: Color(.systemGroupedBackground).opacity(0), location: 0),
+                                   .init(color: Color(.systemGroupedBackground), location: 0.45)],
+                           startPoint: .top, endPoint: .bottom)
+                .ignoresSafeArea(edges: .bottom)
+                .allowsHitTesting(false)
+        }
     }
 }
 
