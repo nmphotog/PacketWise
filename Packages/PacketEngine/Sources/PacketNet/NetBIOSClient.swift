@@ -21,12 +21,19 @@ public enum NetBIOS {
 
     /// Statuses for every address that answered, keyed by address.
     public static func statuses(of ips: [String], interface: String? = nil, run: UUID) async -> [String: NetBIOSStatus] {
-        await withTaskGroup(of: (String, NetBIOSStatus?).self) { group in
-            for ip in ips { group.addTask { (ip, await status(of: ip, interface: interface, run: run)) } }
+        await withTaskGroup(of: NetBIOSOutcome.self) { group in
+            for ip in ips { group.addTask { NetBIOSOutcome(ip, await status(of: ip, interface: interface, run: run)) } }
             var out: [String: NetBIOSStatus] = [:]
-            for await (ip, s) in group { if let s { out[ip] = s } }
+            for await o in group { if let s = o.status { out[o.ip] = s } }
             return out
         }
+    }
+
+    /// One host's answer as a single reference: task groups pass small values only (PROJECT_BRIEF working rules).
+    final class NetBIOSOutcome: Sendable {
+        let ip: String
+        let status: NetBIOSStatus?
+        init(_ ip: String, _ status: NetBIOSStatus?) { self.ip = ip; self.status = status }
     }
 
     private static func exchange(_ query: [UInt8], _ ip: String, _ port: UInt16, _ timeout: Duration, _ interface: String?) -> [UInt8]? {

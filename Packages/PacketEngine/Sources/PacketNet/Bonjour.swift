@@ -18,16 +18,16 @@ public enum Bonjour {
     public static func discover(types: [String] = BonjourCatalog.types, browseFor: Duration = .seconds(3),
                                 resolveTimeout: Duration = .seconds(2), run: UUID) async -> [BonjourService] {
         let services = await browse(types, for: browseFor, run: run)
-        return await withTaskGroup(of: BonjourService.self) { group in
+        return await withTaskGroup(of: ResolvedService.self) { group in
             var it = services.makeIterator()
             for _ in 0..<16 {
                 guard let s = it.next() else { break }
-                group.addTask { await resolve(s, timeout: resolveTimeout) }
+                group.addTask { ResolvedService(await resolve(s, timeout: resolveTimeout)) }
             }
             var out: [BonjourService] = []
-            while let s = await group.next() {
-                out.append(s)
-                if let next = it.next() { group.addTask { await resolve(next, timeout: resolveTimeout) } }
+            while let r = await group.next() {
+                out.append(r.service)
+                if let next = it.next() { group.addTask { ResolvedService(await resolve(next, timeout: resolveTimeout)) } }
             }
             return out
         }
@@ -103,6 +103,12 @@ public enum Bonjour {
             return nil
         }
     }
+}
+
+/// One resolved service as a single reference: task groups pass small values only (PROJECT_BRIEF working rules).
+final class ResolvedService: Sendable {
+    let service: BonjourService
+    init(_ service: BonjourService) { self.service = service }
 }
 
 private final class ServiceBox: @unchecked Sendable {

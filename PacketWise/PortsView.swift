@@ -60,17 +60,17 @@ final class PortsModel {
         task = Task {
             let watcher = await RejectWatcher.start(host: host)
             // One host, its ports in parallel under the Courier's limits.
-            await withTaskGroup(of: (UInt16, TCPProbeResult?).self) { group in
+            await withTaskGroup(of: PortOutcome.self) { group in
                 for port in ports {
                     group.addTask {
                         let r = try? await Courier.shared.send(ActivityEntry(proto: .tcp, destination: host, port: port), run: run) {
                             await TCPProbe.connect(host: host, port: port, timeout: timeout)
                         }
-                        return (port, r)
+                        return PortOutcome(port, r)
                     }
                 }
-                for await (port, r) in group {
-                    if let i = rows.firstIndex(where: { $0.port == port }) { rows[i].result = r }
+                for await o in group {
+                    if let i = rows.firstIndex(where: { $0.port == o.port }) { rows[i].result = o.result }
                 }
             }
             // A firewall reject arrives as ICMP alongside the "refused"; give the last one a moment.
@@ -93,6 +93,13 @@ final class PortsModel {
                                           parameters: Payload.PortsParams(ports: ports, timeoutSeconds: seconds), output: out) }
         }
     }
+}
+
+/// One port's result as a single reference: task groups pass small values only (PROJECT_BRIEF working rules).
+final class PortOutcome: Sendable {
+    let port: UInt16
+    let result: TCPProbeResult?
+    init(_ port: UInt16, _ result: TCPProbeResult?) { self.port = port; self.result = result }
 }
 
 struct PortsView: View {
