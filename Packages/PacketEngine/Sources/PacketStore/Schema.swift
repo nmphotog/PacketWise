@@ -19,3 +19,8 @@ public enum PacketWiseMigrationPlan: SchemaMigrationPlan {
 
 /// The newest schema; the loader opens stores with it.
 public typealias PacketWiseSchema = PacketWiseSchemaV2
+
+public typealias ToolKind = PacketWiseSchemaV2.ToolKind
+public typealias RunStatus = PacketWiseSchemaV2.RunStatus
+public typealias NetworkContext = PacketWiseSchemaV2.NetworkContext
+public typealias HostName = PacketWiseSchemaV2.HostName

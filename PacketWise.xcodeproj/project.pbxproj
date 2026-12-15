@@ -24,6 +24,7 @@
 		AB000000000000000000001B /* LaunchScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = AB000000000000000000001C /* LaunchScreen.storyboard */; };
 		AB000000000000000000001D /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = AB000000000000000000001E /* PrivacyInfo.xcprivacy */; };
 		AB000000000000000000001F /* TraceView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB0000000000000000000020 /* TraceView.swift */; };
+		AB0000000000000000000021 /* RunRecorder.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB0000000000000000000022 /* RunRecorder.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -45,6 +46,7 @@
 		AB000000000000000000001C /* LaunchScreen.storyboard */ = {isa = PBXFileReference; lastKnownFileType = file.storyboard; path = LaunchScreen.storyboard; sourceTree = "<group>"; };
 		AB000000000000000000001E /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		AB0000000000000000000020 /* TraceView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TraceView.swift; sourceTree = "<group>"; };
+		AB0000000000000000000022 /* RunRecorder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RunRecorder.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -78,6 +80,7 @@
 				AA0000000000000000000F02 /* DiscoverView.swift */,
 				AA0000000000000000000F03 /* NetworkScanner.swift */,
 				AB0000000000000000000020 /* TraceView.swift */,
+				AB0000000000000000000022 /* RunRecorder.swift */,
 				AB0000000000000000000019 /* PortsView.swift */,
 				AB0000000000000000000017 /* DNSView.swift */,
 				AB0000000000000000000015 /* CalcsView.swift */,
@@ -204,6 +207,7 @@
 				AA0000000000000000000B02 /* DiscoverView.swift in Sources */,
 				AA0000000000000000000B03 /* NetworkScanner.swift in Sources */,
 				AB000000000000000000001F /* TraceView.swift in Sources */,
+				AB0000000000000000000021 /* RunRecorder.swift in Sources */,
 				AB0000000000000000000018 /* PortsView.swift in Sources */,
 				AB0000000000000000000016 /* DNSView.swift in Sources */,
 				AB0000000000000000000014 /* CalcsView.swift in Sources */,

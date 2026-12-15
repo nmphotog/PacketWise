@@ -12,6 +12,7 @@ struct PacketWiseApp: App {
                 .id(store.generation)          // after a wipe or erase, every screen rebuilds on the new store
                 .environment(store)
                 .modelContainer(store.container)
+                .onAppear { RunRecorder.host = store }
                 .alert("Saved data", isPresented: Binding(
                     get: { store.notice != nil },
                     set: { if !$0 { store.notice = nil } }

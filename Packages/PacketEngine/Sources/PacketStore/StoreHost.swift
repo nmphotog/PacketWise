@@ -15,6 +15,13 @@ public final class StoreHost {
     private let url: URL?
 
     public init() {
+        // Deletions made last session (retention, swiped runs) are erased now, before the store opens.
+        if UserDefaults.standard.bool(forKey: Self.eraseKey), let u = try? StoreLoader.storeURL(),
+           FileManager.default.fileExists(atPath: u.path) {
+            if (try? StoreMaintenance.rebuild(storeURL: u)) != nil {
+                UserDefaults.standard.set(false, forKey: Self.eraseKey)
+            }
+        }
         let loaded = StoreLoader.load()
         container = loaded.container
         notice = loaded.notice
@@ -36,6 +43,10 @@ public final class StoreHost {
     }
 
     public static let backupsKey = "includeHistoryInBackups"
+    static let eraseKey = "eraseDeletedAtLaunch"
+
+    /// Something was deleted without an immediate erase: rebuild the file at the next launch.
+    public func noteDeletions() { UserDefaults.standard.set(true, forKey: Self.eraseKey) }
 
     public var includedInBackups: Bool {
         get { url.map { StoreMaintenance.isIncludedInBackups(folder: $0.deletingLastPathComponent()) } ?? false }
@@ -50,6 +61,7 @@ public final class StoreHost {
         guard let url else { return }
         try container.mainContext.save()
         try StoreMaintenance.deleteEverything(storeURL: url)
+        UserDefaults.standard.set(false, forKey: Self.eraseKey)
         try reopen(url)
     }
 
@@ -58,6 +70,7 @@ public final class StoreHost {
         guard let url else { return }
         try container.mainContext.save()
         try StoreMaintenance.rebuild(storeURL: url)
+        UserDefaults.standard.set(false, forKey: Self.eraseKey)
         try reopen(url)
     }
 

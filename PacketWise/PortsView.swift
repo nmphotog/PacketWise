@@ -1,6 +1,7 @@
 import SwiftUI
 import PacketCore
 import PacketNet
+import PacketStore
 
 @Observable @MainActor
 final class PortsModel {
@@ -54,7 +55,8 @@ final class PortsModel {
         rows = ports.map { Row(port: $0) }
         isRunning = true
         let timeout = Duration.seconds(timeoutSeconds)
-        let run = UUID()
+        let run = UUID(), started = Date.now
+        let seconds = timeoutSeconds
         task = Task {
             let watcher = await RejectWatcher.start(host: host)
             // One host, its ports in parallel under the Courier's limits.
@@ -80,7 +82,15 @@ final class PortsModel {
                     }
                 }
             }
-            if !Task.isCancelled { isRunning = false }
+            let cancelled = Task.isCancelled
+            if !cancelled { isRunning = false }
+            let out = Payload.PortsOutput(rows: rows.map {
+                .init(port: $0.port, service: PortList.service($0.port),
+                      outcome: $0.isRejected ? "rejected" : ($0.result?.outcome.rawValue ?? "not checked"),
+                      rttMs: $0.result?.rtt.map(Payload.ms), rejectCode: $0.rejectCode)
+            })
+            Task { await RunRecorder.save(tool: .ports, target: host, startedAt: started, runID: run, cancelled: cancelled,
+                                          parameters: Payload.PortsParams(ports: ports, timeoutSeconds: seconds), output: out) }
         }
     }
 }

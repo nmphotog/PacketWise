@@ -1,6 +1,7 @@
 import SwiftUI
 import PacketCore
 import PacketNet
+import PacketStore
 
 @Observable @MainActor
 final class DNSModel {
@@ -70,8 +71,21 @@ final class DNSModel {
         allResults = [:]
         isRunning = true
         let tcp = forceTCP, rd = recursionDesired
+        let runID = UUID(), started = Date.now
+        let params = Payload.DNSParams(name: qname, type: type?.label ?? "All", servers: servers, forceTCP: tcp, recursionDesired: rd)
         guard let qtype = type else {
-            Task { await runAll(qname, servers, tcp, rd); isRunning = false }
+            Task {
+                await runAll(qname, servers, tcp, rd, runID)
+                isRunning = false
+                let out = Payload.DNSOutput(servers: servers.compactMap { s in
+                    allResults[s].map { a in
+                        .init(server: s, rcode: a.rcode.isEmpty ? nil : a.rcode, flags: [], rttMs: a.slowestMs,
+                              records: a.records.map(Payload.Record.init),
+                              error: a.failed.isEmpty ? nil : "no reply: " + a.failed.joined(separator: ", "))
+                    }
+                })
+                await RunRecorder.save(tool: .dns, target: qname, startedAt: started, runID: runID, parameters: params, output: out)
+            }
             return
         }
         Task {
@@ -80,7 +94,7 @@ final class DNSModel {
                     group.addTask {
                         do {
                             return (s, .success(try await DNSClient.query(name: qname, type: qtype.rawValue, server: s,
-                                                                          forceTCP: tcp, recursionDesired: rd)))
+                                                                          forceTCP: tcp, recursionDesired: rd, run: runID)))
                         } catch {
                             return (s, .failure(error))
                         }
@@ -89,10 +103,24 @@ final class DNSModel {
                 for await (s, r) in group { results[s] = r }
             }
             isRunning = false
+            let out = Payload.DNSOutput(servers: servers.compactMap { s in
+                switch results[s] {
+                case .success(let d)?:
+                    let flags = [d.response.authoritative ? "AA" : nil, d.response.recursionAvailable ? "RA" : nil,
+                                 d.viaTCP ? "TCP" : "UDP"].compactMap { $0 }
+                    return .init(server: s, rcode: d.response.rcodeLabel, flags: flags, rttMs: d.rttMs,
+                                 records: (d.response.answers.isEmpty ? d.response.authority : d.response.answers).map(Payload.Record.init),
+                                 error: nil)
+                case .failure(let e)?:
+                    return .init(server: s, rcode: nil, flags: [], rttMs: nil, records: [], error: e.localizedDescription)
+                case nil: return nil
+                }
+            })
+            await RunRecorder.save(tool: .dns, target: qname, startedAt: started, runID: runID, parameters: params, output: out)
         }
     }
 
-    private func runAll(_ qname: String, _ servers: [String], _ tcp: Bool, _ rd: Bool) async {
+    private func runAll(_ qname: String, _ servers: [String], _ tcp: Bool, _ rd: Bool, _ runID: UUID) async {
         // (server, label, type, name): the eight types at the name, plus DMARC's TXT at _dmarc.<name>.
         var jobs: [(String, String, DNSType, String)] = []
         for s in servers {
@@ -105,7 +133,7 @@ final class DNSModel {
                 group.addTask {
                     do {
                         return (s, label, t, .success(try await DNSClient.query(name: n, type: t.rawValue, server: s,
-                                                                                forceTCP: tcp, recursionDesired: rd)))
+                                                                                forceTCP: tcp, recursionDesired: rd, run: runID)))
                     } catch {
                         return (s, label, t, .failure(error))
                     }

@@ -4,6 +4,7 @@ import Darwin
 import UIKit
 import PacketCore
 import PacketNet
+import PacketStore
 
 // MARK: - Host model
 
@@ -86,9 +87,12 @@ final class ScannerModel {
         hosts = []
         progress = 0
         isScanning = true
+        let runID = UUID(), started = Date.now
+        takenLog = nil
         task = Task {
-            await run(iface)
+            await run(iface, runID)
             isScanning = false
+            record(iface, runID, started, cancelled: Task.isCancelled)
         }
     }
 
@@ -99,7 +103,29 @@ final class ScannerModel {
         await task?.value
     }
 
-    private func run(_ iface: NetworkInterface) async {
+    private var takenLog: [ActivityEntry]?
+
+    private func record(_ iface: NetworkInterface, _ runID: UUID, _ started: Date, cancelled: Bool) {
+        let found = hosts.map { h in
+            Payload.DiscoverHost(address: h.ip, name: h.hostname, bonjourName: h.bonjourName, netbiosName: h.netbiosName,
+                                 workgroup: h.workgroup, mac: h.mac, services: h.services, latencyMs: h.latency,
+                                 foundBy: h.foundBy?.rawValue ?? (h.isThisDevice ? nil : "ICMP"), thisDevice: h.isThisDevice)
+        }
+        let observations = hosts.filter { !$0.isThisDevice }.map { h in
+            var names: [HostName] = []
+            if let n = h.bonjourName { names.append(.init(name: n, source: .bonjour)) }
+            if let n = h.netbiosName { names.append(.init(name: n, source: .netbios)) }
+            if let n = h.hostname { names.append(.init(name: n, source: .dns)) }
+            return HostObservation(address: h.ip, family: 4, names: names, services: h.services, latencyMs: h.latency)
+        }
+        let params = Payload.DiscoverParams(subnet: iface.cidr, followUp: options.any ? options.label : "none")
+        let out = Payload.DiscoverOutput(hosts: found, summary: status)
+        let log = takenLog
+        Task { await RunRecorder.save(tool: .discovery, target: iface.cidr, startedAt: started, runID: runID, cancelled: cancelled,
+                                      parameters: params, output: out, log: log, hosts: observations) }
+    }
+
+    private func run(_ iface: NetworkInterface, _ runID: UUID) async {
         let allTargets = iface.scanTargets
         guard !allTargets.isEmpty else { status = "Subnet too small to scan."; return }
 
@@ -109,7 +135,6 @@ final class ScannerModel {
         silentCheck = nil
         defer { silentCheck = nil }
 
-        let runID = UUID()
         let started = ContinuousClock.now
 
         // Pass 1: one ICMP echo per address. Fast, and wakes ARP and the Wi-Fi radio.
@@ -156,7 +181,9 @@ final class ScannerModel {
             }
         }
 
-        let probesSent = await Courier.shared.takeLog(for: runID).count
+        let log = await Courier.shared.takeLog(for: runID)
+        takenLog = log
+        let probesSent = log.count
         let found = silentCheck?.found ?? 0
         let more = found == 0 ? "no more" : "\(found) more that ignore ping"
         let summary = "Found \(hosts.count) device\(hosts.count == 1 ? "" : "s") on \(iface.cidr) · ping \(Self.secs(icmpTime)), \(options.label) \(more) in \(Self.secs(ContinuousClock.now - silentStarted)) · \(probesSent) probes"

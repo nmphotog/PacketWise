@@ -1,6 +1,7 @@
 import SwiftUI
 import PacketCore
 import PacketNet
+import PacketStore
 
 @Observable @MainActor
 final class TraceModel {
@@ -27,10 +28,12 @@ final class TraceModel {
         hops = []; resolved = nil; errorText = nil
         isRunning = true
         let opts = options
+        let runID = UUID(), started = Date.now
         tracedLabel = opts.mode == .tcp ? "TCP \(opts.tcpPort)" : (opts.mode == .udp ? "UDP \(opts.udpBasePort)+" : "ICMP")
         task = Task {
+            var failure: String?
             do {
-                for try await event in Traceroute.run(host: host, options: opts) {
+                for try await event in Traceroute.run(host: host, options: opts, run: runID) {
                     switch event {
                     case .resolved(let r): resolved = r
                     case .hop(let h):
@@ -41,9 +44,24 @@ final class TraceModel {
             } catch is CancellationError {
             } catch {
                 errorText = error.localizedDescription
+                failure = errorText
             }
-            if !Task.isCancelled { isRunning = false }
+            let cancelled = Task.isCancelled
+            if !cancelled { isRunning = false }
+            record(host, opts, runID, started, cancelled: cancelled, failure)
         }
+    }
+
+    private func record(_ host: String, _ o: TraceOptions, _ runID: UUID, _ started: Date, cancelled: Bool, _ failure: String?) {
+        let params = Payload.TraceParams(mode: o.mode.rawValue, tcpPort: o.tcpPort, udpBasePort: o.udpBasePort,
+                                         firstHop: o.firstHop, maxHops: o.maxHops, probesPerHop: o.probesPerHop,
+                                         timeoutMs: Payload.ms(o.timeout))
+        let names = self.names.filter { !$0.value.isEmpty }
+        let out = Payload.TraceOutput(resolved: resolved,
+                                      hops: hops.map { .init(ttl: $0.ttl, probes: $0.probes.map(Payload.TraceProbeOut.init)) },
+                                      names: names)
+        Task { await RunRecorder.save(tool: .trace, target: host, startedAt: started, runID: runID,
+                                      cancelled: cancelled, error: failure, parameters: params, output: out) }
     }
 
     private func lookUp(_ address: String) {

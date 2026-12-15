@@ -2,6 +2,7 @@ import SwiftUI
 import Charts
 import PacketCore
 import PacketNet
+import PacketStore
 
 @Observable @MainActor
 final class PingModel {
@@ -25,20 +26,36 @@ final class PingModel {
         error = nil
         isRunning = true
         let opts = options
+        let runID = UUID(), started = Date.now
         task = Task {
+            var failure: String?
             do {
-                for try await r in ICMPPing.run(host: host, options: opts) {
+                for try await r in ICMPPing.run(host: host, options: opts, run: runID) {
                     replies.append(r)
                     stats.record(r.rttMs)
                 }
+            } catch is CancellationError {
             } catch {
                 self.error = error.localizedDescription
+                failure = self.error
             }
             isRunning = false
+            record(host, opts, runID, started, cancelled: Task.isCancelled, failure)
         }
     }
 
     func stop() { task?.cancel() }
+
+    private func record(_ host: String, _ o: PingOptions, _ runID: UUID, _ started: Date, cancelled: Bool, _ failure: String?) {
+        let params = Payload.PingParams(payloadSize: o.payloadSize, ttl: o.ttl, dontFragment: o.dontFragment,
+                                        intervalMs: Payload.ms(o.interval), timeoutMs: Payload.ms(o.timeout), count: o.count)
+        let out = Payload.PingOutput(
+            replies: replies.map { .init(seq: $0.sequence, rttMs: $0.rttMs, ttl: $0.ttl, ipID: $0.ipID, from: $0.from, problem: $0.problem) },
+            sent: stats.sent, received: stats.received, minMs: stats.minMs, avgMs: stats.avgMs, maxMs: stats.maxMs,
+            jitterMs: stats.jitterMs, lossPercent: stats.lossPercent)
+        Task { await RunRecorder.save(tool: .ping, target: host, startedAt: started, runID: runID,
+                                      cancelled: cancelled, error: failure, parameters: params, output: out) }
+    }
 }
 
 struct PingView: View {
