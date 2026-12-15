@@ -161,6 +161,8 @@ MAC addresses and vendor lookup (except via EUI-64), ARP/neighbor tables, LLDP/C
 - Commits use `nmphotog <30421818+nmphotog@users.noreply.github.com>`.
 - Anything executable outside the Xcode project needs the owner's approval first.
 - Build must be clean before any commit.
+- **Test in Release before archiving:** one run from Xcode with the scheme's Run configuration set to Release, then back to Debug. Debug builds can hide memory bugs that the optimizer exposes (2026-12-14: DNS results lost and DNS All crashing in TestFlight build 60, clean in Debug).
+- **Task groups return small values or one reference, never large structs.** Wrap a big result (a parsed response, an error existential) in a final class, as `DNSOutcome` does. Same 2026-12-14 bug: large values returned through a task group were lost or corrupted memory in the optimized build; Ports, returning a few bytes, was fine.
 
 ## Open items
 - Review the TerraGlyph retrospective for lessons before Phase 0 code.
