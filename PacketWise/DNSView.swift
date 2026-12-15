@@ -5,15 +5,32 @@ import PacketNet
 @Observable @MainActor
 final class DNSModel {
     var name = "example.com"
-    var type: DNSType = .a
+    var type: DNSType? = .a                     // nil means All
     var resolvers: [Resolver]
     var custom = ""
     var forceTCP = false
     var recursionDesired = true
     private(set) var results: [String: Result<DNSResult, Error>] = [:]
+    private(set) var allResults: [String: AllResult] = [:]
     private(set) var order: [String] = []
     private(set) var isRunning = false
     private(set) var queriedName = ""
+
+    /// The types All asks for, one query each. Never ANY: most servers refuse it (RFC 8482).
+    static let allTypes: [DNSType] = [.a, .aaaa, .cname, .mx, .ns, .soa, .txt, .caa]
+
+    /// One server's answers to an All run: every type's records, plus the _dmarc TXT.
+    struct AllResult {
+        var records: [DNSRecord] = []
+        var empty: [DNSType] = []          // asked, answered, nothing there
+        var failed: [String] = []          // type labels whose query failed outright
+        var rcode = ""                     // from the A query
+        var rcodeOK = true
+        var queries = 0
+        var slowestMs = 0.0
+
+        func records(_ t: DNSType) -> [DNSRecord] { records.filter { $0.type == t.rawValue } }
+    }
 
     struct Resolver: Identifiable, Hashable {
         let address: String
@@ -46,13 +63,17 @@ final class DNSModel {
         let rev = DNSCodec.reverseName(for: raw)
         if rev != nil { type = .ptr }
         let qname = rev ?? raw
-        let qtype = type
         queriedName = qname
         let servers = selectedServers
         order = servers
         results = [:]
+        allResults = [:]
         isRunning = true
         let tcp = forceTCP, rd = recursionDesired
+        guard let qtype = type else {
+            Task { await runAll(qname, servers, tcp, rd); isRunning = false }
+            return
+        }
         Task {
             await withTaskGroup(of: (String, Result<DNSResult, Error>).self) { group in
                 for s in servers {
@@ -68,6 +89,44 @@ final class DNSModel {
                 for await (s, r) in group { results[s] = r }
             }
             isRunning = false
+        }
+    }
+
+    private func runAll(_ qname: String, _ servers: [String], _ tcp: Bool, _ rd: Bool) async {
+        // (server, label, type, name): the eight types at the name, plus DMARC's TXT at _dmarc.<name>.
+        var jobs: [(String, String, DNSType, String)] = []
+        for s in servers {
+            for t in Self.allTypes { jobs.append((s, t.label, t, qname)) }
+            jobs.append((s, "DMARC", .txt, "_dmarc." + qname))
+        }
+        for s in servers { allResults[s] = AllResult() }
+        await withTaskGroup(of: (String, String, DNSType, Result<DNSResult, Error>).self) { group in
+            for (s, label, t, n) in jobs {
+                group.addTask {
+                    do {
+                        return (s, label, t, .success(try await DNSClient.query(name: n, type: t.rawValue, server: s,
+                                                                                forceTCP: tcp, recursionDesired: rd)))
+                    } catch {
+                        return (s, label, t, .failure(error))
+                    }
+                }
+            }
+            for await (s, label, t, r) in group {
+                var a = allResults[s] ?? AllResult()
+                a.queries += 1
+                switch r {
+                case .success(let d):
+                    a.slowestMs = max(a.slowestMs, d.rttMs)
+                    if label == "A" { a.rcode = d.response.rcodeLabel; a.rcodeOK = d.response.rcode == 0 }
+                    // Only records of the asked type: an A query's CNAME chain shows up once, under CNAME.
+                    let mine = d.response.answers.filter { $0.type == t.rawValue }
+                    if label != "DMARC" && mine.isEmpty { a.empty.append(t) }
+                    for rec in mine where !a.records.contains(rec) { a.records.append(rec) }
+                case .failure:
+                    a.failed.append(label)
+                }
+                allResults[s] = a
+            }
         }
     }
 }
@@ -86,6 +145,7 @@ struct DNSView: View {
                 setup
                 ForEach(model.order, id: \.self) { server in
                     if let r = model.results[server] { resultCard(server, r) }
+                    if let a = model.allResults[server] { AllResultCard(server: server, result: a) }
                 }
             }
             .padding(16)
@@ -113,7 +173,8 @@ struct DNSView: View {
                     .submitLabel(.search)
                     .onSubmit { model.run() }
                 Picker("Type", selection: $model.type) {
-                    ForEach(DNSType.allCases, id: \.self) { Text($0.label).tag($0) }
+                    Text("All").tag(DNSType?.none)
+                    ForEach(DNSType.allCases, id: \.self) { Text($0.label).tag(DNSType?.some($0)) }
                 }
                 .pickerStyle(.menu)
                 .labelsHidden()
@@ -248,5 +309,96 @@ struct FlowLayout: Layout {
             x += size.width + spacing
             rowHeight = max(rowHeight, size.height)
         }
+    }
+}
+
+/// One server's All answers, grouped by type, with TXT triaged (SPF and DMARC in full, tokens folded).
+struct AllResultCard: View {
+    let server: String
+    let result: DNSModel.AllResult
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(alignment: .firstTextBaseline) {
+                Text(server).font(.system(.subheadline, design: .monospaced).weight(.semibold))
+                Spacer()
+                if !result.rcode.isEmpty {
+                    Text(result.rcode).font(.caption.weight(.bold)).foregroundStyle(result.rcodeOK ? Color.green : Color.orange)
+                }
+                Text("\(result.queries) queries · \(Int(result.slowestMs.rounded())) ms")
+                    .font(.caption.monospaced()).foregroundStyle(.secondary)
+            }
+            ForEach(DNSModel.allTypes.filter { $0 != .txt }, id: \.self) { t in
+                let recs = result.records(t)
+                if !recs.isEmpty { section(t.label) { ForEach(Array(recs.enumerated()), id: \.offset) { row($0.element) } } }
+            }
+            txtSection
+            if !result.empty.isEmpty {
+                Text("None: " + DNSModel.allTypes.filter(result.empty.contains).map(\.label).joined(separator: ", "))
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+            if !result.failed.isEmpty {
+                Text("No reply: " + result.failed.joined(separator: ", ")).font(.caption).foregroundStyle(.orange)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(16)
+        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 20))
+    }
+
+    @ViewBuilder private var txtSection: some View {
+        let texts = result.records(.txt).compactMap { rec -> String? in
+            if case .txt(let parts) = rec.data { return parts.joined() }   // a long SPF arrives split into strings
+            return nil
+        }
+        let t = TXTTriage.triage(texts)
+        if !t.pinned.isEmpty || !t.groups.isEmpty {
+            section("TXT") {
+                ForEach(Array(t.pinned.enumerated()), id: \.offset) { _, p in labeled(p.kind.rawValue, p.value) }
+                ForEach(t.groups, id: \.key) { g in
+                    if g.values.count == 1 {
+                        labeled(g.key == "Other" ? "TXT" : g.key, g.values[0])
+                    } else {
+                        DisclosureGroup {
+                            VStack(alignment: .leading, spacing: 6) {
+                                ForEach(Array(g.values.enumerated()), id: \.offset) { value($0.element) }
+                            }
+                            .padding(.top, 4)
+                        } label: {
+                            HStack {
+                                Text(g.key).font(.footnote)
+                                Spacer()
+                                Text("\(g.values.count)").font(.footnote.monospaced()).foregroundStyle(.secondary)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private func section<C: View>(_ title: String, @ViewBuilder _ content: () -> C) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(title).font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+            content()
+        }
+    }
+
+    private func row(_ rec: DNSRecord) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(verbatim: "TTL \(rec.ttl)  \(rec.name)").font(.caption.monospaced()).foregroundStyle(.secondary)
+            value(rec.data.text)
+        }
+    }
+
+    private func labeled(_ label: String, _ text: String) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(label).font(.caption).foregroundStyle(.secondary)
+            value(text)
+        }
+    }
+
+    private func value(_ text: String) -> some View {
+        Text(text).font(.system(.footnote, design: .monospaced)).textSelection(.enabled)
     }
 }
