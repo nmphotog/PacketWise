@@ -20,12 +20,15 @@ public struct TCPProbeResult: Sendable, Equatable {
 /// closed right after the handshake. Call it inside `Courier.send` so the clock starts only after
 /// the Courier releases the probe.
 public enum TCPProbe {
-    public static func connect(host: String, port: UInt16, timeout: Duration) async -> TCPProbeResult {
+    /// `localOnly` keeps the connect off cellular: a local scan never leaves by another route.
+    public static func connect(host: String, port: UInt16, timeout: Duration, localOnly: Bool = false) async -> TCPProbeResult {
         guard let nwPort = NWEndpoint.Port(rawValue: port) else {
             return TCPProbeResult(outcome: .filtered, rtt: nil)
         }
         let queue = DispatchQueue(label: "tcpprobe.\(host).\(port)")
-        let conn = NWConnection(host: NWEndpoint.Host(host), port: nwPort, using: .tcp)
+        let params = NWParameters.tcp
+        if localOnly { params.prohibitedInterfaceTypes = [.cellular] }
+        let conn = NWConnection(host: NWEndpoint.Host(host), port: nwPort, using: params)
         let once = OnceFlag()
         let clock = ContinuousClock()
 

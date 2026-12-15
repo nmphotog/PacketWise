@@ -12,9 +12,10 @@ public enum ICMPSweep {
         public let ttl: Int?
     }
 
-    public static func run(targets: [String], timeout: Duration = .seconds(1), run: UUID) async throws -> [Hit] {
+    /// `interface` ties the sweep to the network being scanned, so it can't spill onto another one.
+    public static func run(targets: [String], timeout: Duration = .seconds(1), interface: String? = nil, run: UUID) async throws -> [Hit] {
         guard !targets.isEmpty else { return [] }
-        let socket = try ICMPSocket(ttl: nil, dontFragment: false)
+        let socket = try ICMPSocket(ttl: nil, dontFragment: false, interface: interface)
         let book = SweepBook()
         let clock = ContinuousClock()
 

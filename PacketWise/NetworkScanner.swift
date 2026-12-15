@@ -69,6 +69,7 @@ final class ScannerModel {
     }
 
     private var task: Task<Void, Never>?
+    private var networkChanged = false
 
     func toggle() { isScanning ? stop() : start() }
 
@@ -99,7 +100,20 @@ final class ScannerModel {
                 isScanning = false
                 return
             }
+            // If the network changes mid-scan, stop: the rest of the sweep belongs to a network we've left.
+            networkChanged = false
+            let watcher = Task {
+                for await _ in NetworkChanges.stream().dropFirst() {
+                    if NetworkInterface.primary()?.address != iface.address {
+                        self.networkChanged = true
+                        self.task?.cancel()
+                        return
+                    }
+                }
+            }
             await run(iface, runID)
+            watcher.cancel()
+            if networkChanged { status = "Stopped: the network changed during the scan. Scan again on the new network." }
             isScanning = false
             record(iface, runID, started, cancelled: Task.isCancelled)
         }
@@ -148,7 +162,7 @@ final class ScannerModel {
 
         // Pass 1: one ICMP echo per address. Fast, and wakes ARP and the Wi-Fi radio.
         status = "Sweeping \(allTargets.count) addresses (ICMP)…"
-        let hits = (try? await ICMPSweep.run(targets: allTargets.map(IPv4.string), run: runID)) ?? []
+        let hits = (try? await ICMPSweep.run(targets: allTargets.map(IPv4.string), interface: iface.name, run: runID)) ?? []
         for h in hits {
             if let a = IPv4Address.parse(h.address) { add(a, latency: h.rttMs, ttl: h.ttl) }
         }
@@ -162,7 +176,7 @@ final class ScannerModel {
         // Bonjour can also turn up devices that ignored ping.
         let pingStatus = status
         status = "Asking for Bonjour and NetBIOS names…"
-        await lookUpNames(for: hosts.filter { !$0.isThisDevice }.map(\.address), in: Set(allTargets), run: runID)
+        await lookUpNames(for: hosts.filter { !$0.isThisDevice }.map(\.address), in: Set(allTargets), interface: iface.name, run: runID)
         status = pingStatus
         if Task.isCancelled { status = "Stopped. " + status; return }
 
@@ -178,14 +192,14 @@ final class ScannerModel {
         silentCheck = SilentCheck(methods: options.label, total: targets.count)
         let silentStarted = ContinuousClock.now
 
-        for await (address, hit) in Discovery.checkSilent(targets, options: options, run: runID) {
+        for await (address, hit) in Discovery.checkSilent(targets, options: options, run: runID, interface: iface.name) {
             silentCheck?.done += 1
             if let hit {
                 add(address, latency: hit.rttMs, foundBy: hit.method)
                 silentCheck?.found += 1
                 Task {
                     await resolveNames([address])
-                    await applyNetBIOS([address], run: runID)
+                    await applyNetBIOS([address], interface: iface.name, run: runID)
                 }
             }
         }
@@ -199,9 +213,9 @@ final class ScannerModel {
         status = (Task.isCancelled ? "\(options.label) check stopped. " : "") + summary
     }
 
-    private func lookUpNames(for addresses: [UInt32], in subnet: Set<UInt32>, run: UUID) async {
+    private func lookUpNames(for addresses: [UInt32], in subnet: Set<UInt32>, interface: String, run: UUID) async {
         async let bonjour = Bonjour.discover(run: run)
-        async let netbios: Void = applyNetBIOS(addresses, run: run)
+        async let netbios: Void = applyNetBIOS(addresses, interface: interface, run: run)
         let services = await bonjour
         _ = await netbios
 
@@ -226,12 +240,12 @@ final class ScannerModel {
         }
         if !newOnes.isEmpty {
             await resolveNames(newOnes)
-            await applyNetBIOS(newOnes, run: run)
+            await applyNetBIOS(newOnes, interface: interface, run: run)
         }
     }
 
-    private func applyNetBIOS(_ addresses: [UInt32], run: UUID) async {
-        for (ip, s) in await NetBIOS.statuses(of: addresses.map(IPv4.string), run: run) {
+    private func applyNetBIOS(_ addresses: [UInt32], interface: String, run: UUID) async {
+        for (ip, s) in await NetBIOS.statuses(of: addresses.map(IPv4.string), interface: interface, run: run) {
             guard let a = IPv4Address.parse(ip), let i = hosts.firstIndex(where: { $0.address == a }) else { continue }
             hosts[i].netbiosName = s.computerName
             hosts[i].workgroup = s.workgroup

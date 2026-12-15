@@ -101,9 +101,10 @@ final class ICMPSocket: @unchecked Sendable {
     private let queue = DispatchQueue(label: "packetwise.icmp")
     let identifier = UInt16(truncatingIfNeeded: getpid())
 
-    init(ttl: Int?, dontFragment: Bool) throws {
+    init(ttl: Int?, dontFragment: Bool, interface: String? = nil) throws {
         fd = socket(AF_INET, SOCK_DGRAM, IPPROTO_ICMP)
         guard fd >= 0 else { throw PingError.socket(String(cString: strerror(errno))) }
+        if let interface { Self.bind(fd, to: interface) }
         if var t = ttl.map(Int32.init) {
             setsockopt(fd, IPPROTO_IP, IP_TTL, &t, socklen_t(MemoryLayout<Int32>.size))
         }
@@ -114,6 +115,14 @@ final class ICMPSocket: @unchecked Sendable {
     }
 
     deinit { close(fd) }
+
+    /// Ties a socket to one interface (IP_BOUND_IF): if that interface goes away, sends fail
+    /// instead of leaving by another route, such as cellular.
+    static func bind(_ fd: Int32, to interface: String) {
+        var index = if_nametoindex(interface)
+        guard index != 0 else { return }
+        setsockopt(fd, IPPROTO_IP, IP_BOUND_IF, &index, socklen_t(MemoryLayout<UInt32>.size))
+    }
 
     func echo(sequence: Int, to address: String, payloadSize: Int, timeout: Duration) async -> PingReply {
         await withCheckedContinuation { cont in

@@ -25,21 +25,22 @@ public enum UDPProbe {
     /// First traceroute port (33434), the usual target for this probe.
     public static let defaultPort: UInt16 = 33434
 
-    public static func probe(host: String, port: UInt16 = defaultPort, timeout: Duration) async -> UDPProbeResult {
+    public static func probe(host: String, port: UInt16 = defaultPort, timeout: Duration, interface: String? = nil) async -> UDPProbeResult {
         await withCheckedContinuation { cont in
             DispatchQueue.global(qos: .userInitiated).async {
-                cont.resume(returning: run(host, port, timeout))
+                cont.resume(returning: run(host, port, timeout, interface))
             }
         }
     }
 
-    private static func run(_ host: String, _ port: UInt16, _ timeout: Duration) -> UDPProbeResult {
+    private static func run(_ host: String, _ port: UInt16, _ timeout: Duration, _ interface: String?) -> UDPProbeResult {
         guard let address = SocketAddress(host, port: port) else {
             return UDPProbeResult(outcome: .error, rtt: nil, errorCode: EINVAL)
         }
         let fd = socket(address.family, SOCK_DGRAM, IPPROTO_UDP)
         guard fd >= 0 else { return UDPProbeResult(outcome: .error, rtt: nil, errorCode: errno) }
         defer { close(fd) }
+        if let interface { ICMPSocket.bind(fd, to: interface) }
         guard address.connect(fd) == 0 else { return UDPProbeResult(outcome: .error, rtt: nil, errorCode: errno) }
 
         let clock = ContinuousClock()

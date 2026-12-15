@@ -37,12 +37,13 @@ public enum Discovery {
     /// The first answer from any enabled probe, or nil if nothing answered. The first answer
     /// cancels the rest, so queued probes for that host are never sent.
     public static func probe(_ ip: String, options: Options, run: UUID,
-                             ports: [UInt16] = Discovery.ports, timeout: Duration = Discovery.timeout) async -> Hit? {
+                             ports: [UInt16] = Discovery.ports, timeout: Duration = Discovery.timeout,
+                             interface: String? = nil) async -> Hit? {
         await withTaskGroup(of: Hit?.self) { group in
             if options.udp {
                 group.addTask {
                     let r = try? await Courier.shared.send(ActivityEntry(proto: .udp, destination: ip, port: UDPProbe.defaultPort), run: run) {
-                        await UDPProbe.probe(host: ip, timeout: timeout)
+                        await UDPProbe.probe(host: ip, timeout: timeout, interface: interface)
                     }
                     guard let r, r.isAlive, let rtt = r.rtt else { return nil }
                     return Hit(rttMs: rtt.inMilliseconds, method: .udp)
@@ -52,7 +53,7 @@ public enum Discovery {
                 for port in ports {
                     group.addTask {
                         let r = try? await Courier.shared.send(ActivityEntry(proto: .tcp, destination: ip, port: port), run: run) {
-                            await TCPProbe.connect(host: ip, port: port, timeout: timeout)
+                            await TCPProbe.connect(host: ip, port: port, timeout: timeout, localOnly: interface != nil)
                         }
                         guard let r, r.isAlive, let rtt = r.rtt else { return nil }
                         return Hit(rttMs: rtt.inMilliseconds, method: .tcp)
@@ -70,20 +71,20 @@ public enum Discovery {
     /// Cancelling the consuming task stops new hosts from starting.
     public static func checkSilent(_ targets: [UInt32], options: Options, run: UUID,
                                    ports: [UInt16] = Discovery.ports,
-                                   timeout: Duration = Discovery.timeout) -> AsyncStream<(UInt32, Hit?)> {
+                                   timeout: Duration = Discovery.timeout, interface: String? = nil) -> AsyncStream<(UInt32, Hit?)> {
         AsyncStream { continuation in
             let task = Task {
                 await withTaskGroup(of: (UInt32, Hit?).self) { group in
                     var it = targets.makeIterator()
                     for _ in 0..<concurrentHosts {
                         guard let t = it.next() else { break }
-                        group.addTask { (t, await probe(IPv4.string(t), options: options, run: run, ports: ports, timeout: timeout)) }
+                        group.addTask { (t, await probe(IPv4.string(t), options: options, run: run, ports: ports, timeout: timeout, interface: interface)) }
                     }
                     while let result = await group.next() {
                         continuation.yield(result)
                         if Task.isCancelled { continue }   // drain without adding more work
                         if let t = it.next() {
-                            group.addTask { (t, await probe(IPv4.string(t), options: options, run: run, ports: ports, timeout: timeout)) }
+                            group.addTask { (t, await probe(IPv4.string(t), options: options, run: run, ports: ports, timeout: timeout, interface: interface)) }
                         }
                     }
                 }
