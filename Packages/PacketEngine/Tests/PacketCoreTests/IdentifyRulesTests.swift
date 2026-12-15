@@ -66,3 +66,12 @@ import Testing
         _ = IdentifyRules.header("server", in: s)
     }
 }
+
+/// A UniFi gateway (Debian) answered with a rising IP ID; that must not count against Linux.
+@Test func risingIPIDDoesNotDisagreeWithLinux() {
+    let ev = [IdentifyRules.fromBanner(port: 22, text: "SSH-2.0-OpenSSH_10.0p2 Debian-7+deb13u4")!,
+              IdentifyRules.fromTTL(64)!, IdentifyRules.fromIPID(.rising(average: 12))!]
+    let v = IdentifyRules.verdict(ev)
+    #expect(v.family == .linux)
+    #expect(v.disagreeing == 0)
+}

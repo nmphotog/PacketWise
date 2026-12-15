@@ -104,8 +104,8 @@ public enum IdentifyRules {
             return Evidence(source: source, fact: "always 0", meaning: "Linux sends 0 on many packets that can't be fragmented.",
                             weight: .medium, supports: [.linux, .embedded])
         case .steady, .rising:
-            return Evidence(source: source, fact: p.label, meaning: "One counter for everything it sends: typical of Windows and of Cisco and other network gear.",
-                            weight: .weak, supports: [.windows, .cisco, .networkGear, .printer, .embedded])
+            return Evidence(source: source, fact: p.label, meaning: "A counter that climbs: common on Windows and network gear, and Linux does it too for repeated pings from one sender.",
+                            weight: .weak, supports: [.windows, .cisco, .networkGear, .printer, .embedded, .linux])
         case .constant:
             return Evidence(source: source, fact: p.label, meaning: "The same value every time: usually a small embedded stack.",
                             weight: .weak, supports: [.embedded, .printer])
