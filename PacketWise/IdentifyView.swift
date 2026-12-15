@@ -167,6 +167,17 @@ struct IdentifyResultView: View {
         .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 20))
     }
 
+    /// A web address for ports that speak HTTP: plain on 80, 8000 and 8080; TLS on 443 and 8443.
+    static func webURL(_ address: String, _ port: UInt16) -> String? {
+        switch port {
+        case 80: "http://\(address)/"
+        case 443: "https://\(address)/"
+        case 8000, 8080: "http://\(address):\(port)/"
+        case 8443: "https://\(address):\(port)/"
+        default: nil
+        }
+    }
+
     private func evidenceRow(_ e: Evidence) -> some View {
         let color: Color = switch e.weight { case .strong: .green; case .medium: .yellow; case .weak: .secondary }
         return VStack(alignment: .leading, spacing: 3) {
@@ -198,6 +209,9 @@ struct IdentifyResultView: View {
                     }
                     if p.port == 22, let url = URL(string: "ssh://\(report.address)") {
                         Link("Open in SSH app ›", destination: url).font(.footnote)
+                    }
+                    if let url = Self.webURL(report.address, p.port) {
+                        NavigationLink { HTTPView(url: url) } label: { Text("Open in HTTP ›") }.font(.footnote)
                     }
                 }
             }

@@ -21,7 +21,7 @@ struct RootView: View {
 // MARK: - Tools
 
 enum ToolID: String, CaseIterable, Identifiable, Hashable {
-    case discover, ping, trace, ports, dns, identify, tls, whois, subnet
+    case discover, ping, trace, ports, dns, identify, http, tls, whois, subnet
     var id: Self { self }
 
     var title: String {
@@ -32,6 +32,7 @@ enum ToolID: String, CaseIterable, Identifiable, Hashable {
         case .ports: "Ports"
         case .dns: "DNS"
         case .identify: "Identify"
+        case .http: "HTTP"
         case .tls: "TLS"
         case .whois: "Whois"
         case .subnet: "Subnet"
@@ -46,17 +47,21 @@ enum ToolID: String, CaseIterable, Identifiable, Hashable {
         case .ports: "rectangle.split.3x3"
         case .dns: "globe"
         case .identify: "magnifyingglass"
+        case .http: "arrow.left.arrow.right"
         case .tls: "lock.shield"
         case .whois: "doc.text.magnifyingglass"
         case .subnet: "number"
         }
     }
 
+    /// A short line under the tile's name, where the name alone isn't enough.
+    var caption: String? { self == .http ? "curl-style requests" : nil }
+
     /// Built and usable today; the rest show a "coming" screen.
-    var isAvailable: Bool { [.discover, .ping, .trace, .ports, .dns, .identify, .whois, .subnet].contains(self) }
+    var isAvailable: Bool { [.discover, .ping, .trace, .ports, .dns, .identify, .http, .whois, .subnet].contains(self) }
 
     static let diagnose: [ToolID] = [.discover, .ping, .trace, .ports, .dns, .identify]
-    static let inspect: [ToolID] = [.tls, .whois, .subnet]
+    static let inspect: [ToolID] = [.http, .tls, .whois, .subnet]
 }
 
 struct ToolsHome: View {
@@ -92,6 +97,7 @@ struct ToolsHome: View {
                 case .trace: TraceView(dnsServer: snapshot.dnsServers.first)
                 case .whois: WhoisView(systemResolvers: snapshot.dnsServers)
                 case .identify: IdentifyView(target: snapshot.gateways.first ?? "")
+                case .http: HTTPView()
                 case .ports: PortsView(defaultTarget: snapshot.gateways.first ?? "")
                 default: ComingSoonView(tool: tool)
                 }
@@ -247,6 +253,9 @@ struct ToolTile: View {
                 .font(.title2)
                 .foregroundStyle(tool.isAvailable ? AnyShapeStyle(.tint) : AnyShapeStyle(.secondary))
             Text(tool.title).font(.subheadline.weight(.semibold))
+            if let c = tool.caption, tool.isAvailable {
+                Text(c).font(.caption2).foregroundStyle(.secondary).multilineTextAlignment(.center)
+            }
             if !tool.isAvailable {
                 Text("Soon").font(.caption2).foregroundStyle(.secondary)
             }

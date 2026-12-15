@@ -77,6 +77,14 @@ public actor Courier {
         return try await operation()
     }
 
+    /// Records an entry with no permit: for traffic the system sends on a tool's behalf, such as a
+    /// followed HTTP redirect, so the log still shows every destination.
+    public func note(_ entry: ActivityEntry, run: UUID) {
+        var e = entry
+        e.time = Date()
+        logs[run, default: []].append(e)
+    }
+
     /// Returns a run's log and forgets it.
     public func takeLog(for run: UUID) -> [ActivityEntry] {
         logs.removeValue(forKey: run) ?? []

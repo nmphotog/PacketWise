@@ -17,6 +17,7 @@ extension ToolKind {
         case .whois: .whois
         case .tls: .tls
         case .identify: .identify
+        case .http: .http
         case .calculator: .subnet
         case .unknown: nil
         }
@@ -73,6 +74,11 @@ enum RunSummary {
         case .identify:
             guard let r = try? d.decode(IdentifyReport.self, from: data) else { return nil }
             return r.verdict.confidence == .none ? "no clear answer" : "\(r.verdict.label) · \(r.verdict.confidence.rawValue.lowercased())"
+        case .http:
+            guard let r = try? d.decode(HTTPReport.self, from: data) else { return nil }
+            guard let s = r.status else { return r.error }
+            return ["\(s) \(r.reason ?? "")", r.timing.map { String(format: "%.0f ms", $0.totalMs) },
+                    r.tls?.errorsIgnored == true ? "insecure" : nil].compactMap { $0 }.joined(separator: " · ")
         case .whois:
             guard let r = whoisRecord(data) else { return nil }
             switch r.kind {
@@ -144,7 +150,7 @@ struct HistoryTab: View {
     @State private var filter: ToolKind?
     @State private var search = ""
 
-    private static let filters: [ToolKind] = [.discovery, .ping, .trace, .ports, .dns, .whois, .identify]
+    private static let filters: [ToolKind] = [.discovery, .ping, .trace, .ports, .dns, .http, .whois, .identify]
 
     private var shown: [Run] {
         let q = search.trimmingCharacters(in: .whitespaces)
@@ -640,6 +646,10 @@ struct RunResultsSection: View {
             case .identify:
                 if let r = try? d.decode(IdentifyReport.self, from: data) {
                     Section { IdentifyResultView(report: r).listRowInsets(EdgeInsets()).listRowBackground(Color.clear) }
+                }
+            case .http:
+                if let r = try? d.decode(HTTPReport.self, from: data) {
+                    Section { HTTPResultView(report: r).listRowInsets(EdgeInsets()).listRowBackground(Color.clear) }
                 }
             case .whois:
                 if let r = whoisRecord(data) {

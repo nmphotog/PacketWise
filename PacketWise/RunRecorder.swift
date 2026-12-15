@@ -136,6 +136,9 @@ enum Payload {
 
     struct WhoisParams: Codable { var query: String; var kind: String }
     struct IdentifyParams: Codable { var target: String; var ports: [UInt16] }
+    /// Secret header values are redacted and the body is kept only as a size.
+    struct HTTPParams: Codable { var url: String; var method: String; var headers: [HTTPHeader]; var bodyBytes: Int
+        var followRedirects: Bool; var ignoreCertificateErrors: Bool }
 
     struct DNSParams: Codable { var name: String; var type: String; var servers: [String]; var forceTCP: Bool; var recursionDesired: Bool }
     struct DNSServerOut: Codable { var server: String; var rcode: String?; var flags: [String]; var rttMs: Double?

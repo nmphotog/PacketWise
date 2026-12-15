@@ -28,6 +28,7 @@
 		AB0000000000000000000023 /* HistoryViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB0000000000000000000024 /* HistoryViews.swift */; };
 		AB0000000000000000000025 /* WhoisView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB0000000000000000000026 /* WhoisView.swift */; };
 		AB0000000000000000000027 /* IdentifyView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB0000000000000000000028 /* IdentifyView.swift */; };
+		AB0000000000000000000029 /* HTTPView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB0000000000000000000030 /* HTTPView.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -53,6 +54,7 @@
 		AB0000000000000000000024 /* HistoryViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HistoryViews.swift; sourceTree = "<group>"; };
 		AB0000000000000000000026 /* WhoisView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WhoisView.swift; sourceTree = "<group>"; };
 		AB0000000000000000000028 /* IdentifyView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IdentifyView.swift; sourceTree = "<group>"; };
+		AB0000000000000000000030 /* HTTPView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HTTPView.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -90,6 +92,7 @@
 				AB0000000000000000000024 /* HistoryViews.swift */,
 				AB0000000000000000000026 /* WhoisView.swift */,
 				AB0000000000000000000028 /* IdentifyView.swift */,
+				AB0000000000000000000030 /* HTTPView.swift */,
 				AB0000000000000000000019 /* PortsView.swift */,
 				AB0000000000000000000017 /* DNSView.swift */,
 				AB0000000000000000000015 /* CalcsView.swift */,
@@ -220,6 +223,7 @@
 				AB0000000000000000000023 /* HistoryViews.swift in Sources */,
 				AB0000000000000000000025 /* WhoisView.swift in Sources */,
 				AB0000000000000000000027 /* IdentifyView.swift in Sources */,
+				AB0000000000000000000029 /* HTTPView.swift in Sources */,
 				AB0000000000000000000018 /* PortsView.swift in Sources */,
 				AB0000000000000000000016 /* DNSView.swift in Sources */,
 				AB0000000000000000000014 /* CalcsView.swift in Sources */,

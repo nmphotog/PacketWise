@@ -1,0 +1,58 @@
+import Foundation
+import Darwin
+import Testing
+@testable import PacketNet
+import PacketCore
+
+/// A one-shot loopback HTTP server: reads the request, writes `reply`, closes.
+private func serveHTTPOnce(_ reply: String) -> UInt16 {
+    let fd = socket(AF_INET, SOCK_STREAM, 0)
+    var one: Int32 = 1
+    setsockopt(fd, SOL_SOCKET, SO_REUSEADDR, &one, socklen_t(MemoryLayout<Int32>.size))
+    var sin = sockaddr_in()
+    sin.sin_len = UInt8(MemoryLayout<sockaddr_in>.size)
+    sin.sin_family = sa_family_t(AF_INET)
+    sin.sin_addr.s_addr = inet_addr("127.0.0.1")
+    _ = withUnsafePointer(to: &sin) { $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { bind(fd, $0, socklen_t(MemoryLayout<sockaddr_in>.size)) } }
+    listen(fd, 1)
+    var len = socklen_t(MemoryLayout<sockaddr_in>.size)
+    _ = withUnsafeMutablePointer(to: &sin) { $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { getsockname(fd, $0, &len) } }
+    let port = UInt16(bigEndian: sin.sin_port)
+    Thread {
+        let c = accept(fd, nil, nil)
+        var buf = [UInt8](repeating: 0, count: 4096)
+        _ = recv(c, &buf, buf.count, 0)
+        _ = reply.withCString { send(c, $0, strlen($0), 0) }
+        usleep(100_000)
+        close(c); close(fd)
+    }.start()
+    return port
+}
+
+@Test func targetNormalization() throws {
+    #expect(try HTTPTarget.url(from: "example.com").absoluteString == "https://example.com")
+    #expect(try HTTPTarget.url(from: " http://192.168.0.1:8080/status ").absoluteString == "http://192.168.0.1:8080/status")
+    #expect(throws: HTTPTargetError.scheme("ftp")) { try HTTPTarget.url(from: "ftp://x.org") }
+    #expect(throws: HTTPTargetError.credentials) { try HTTPTarget.url(from: "https://admin:pw@10.0.0.1/") }
+    #expect(throws: HTTPTargetError.empty) { try HTTPTarget.url(from: "  ") }
+}
+
+@Test func plainRequestReadsStatusHeadersAndBody() async throws {
+    let port = serveHTTPOnce("HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nSet-Cookie: s=abc\r\nContent-Length: 5\r\nConnection: close\r\n\r\nhello")
+    let r = await HTTPClient.run(URL(string: "http://127.0.0.1:\(port)/")!, options: HTTPOptions())
+    #expect(r.error == nil)
+    #expect(r.status == 200)
+    #expect(r.reason == "OK")
+    #expect(r.preview == "hello")
+    #expect(r.bodySHA256 == "2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824")
+    #expect(r.tls == nil)
+    #expect(r.redacted.headers.first { $0.name.lowercased() == "set-cookie" }?.value == "(redacted, 5 characters)")
+}
+
+@Test func redirectIsReportedNotFollowedByDefault() async throws {
+    let port = serveHTTPOnce("HTTP/1.1 302 Found\r\nLocation: /next\r\nContent-Length: 0\r\nConnection: close\r\n\r\n")
+    let r = await HTTPClient.run(URL(string: "http://127.0.0.1:\(port)/")!, options: HTTPOptions())
+    #expect(r.status == 302)
+    #expect(r.redirects.count == 1)
+    #expect(r.redirects.first?.location.hasSuffix("/next") == true)
+}
