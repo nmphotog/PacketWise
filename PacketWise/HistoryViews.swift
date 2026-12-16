@@ -18,6 +18,8 @@ extension ToolKind {
         case .tls: .tls
         case .identify: .identify
         case .http: .http
+        case .time: .time
+        case .wake: nil
         case .calculator: .subnet
         case .unknown: nil
         }
@@ -56,6 +58,7 @@ enum RunSummary {
             return "\(n) host\(n == 1 ? "" : "s")"
         case .ping:
             guard let o = try? d.decode(Payload.PingOutput.self, from: data) else { return nil }
+            if let mtu = o.pathMTU { return "path MTU \(mtu)" + (o.mtuVerdict?.contains("black hole") == true ? " · black hole" : "") }
             return "\(o.sent) sent · \(Int(o.lossPercent.rounded()))% loss" + (o.avgMs.map { String(format: " · avg %.1f ms", $0) } ?? "")
         case .trace:
             guard let o = try? d.decode(Payload.TraceOutput.self, from: data) else { return nil }
@@ -98,6 +101,11 @@ enum RunSummary {
             case "AS number": return r.name ?? r.query
             default: return [r.origin.map { "AS\($0.asn)" }, r.registry ?? r.organization].compactMap { $0 }.joined(separator: " · ")
             }
+        case .time:
+            guard let r = try? d.decode(TimeReport.self, from: data) else { return nil }
+            let worst = r.checks.compactMap(\.offsetMs).max { abs($0) < abs($1) }
+            return worst.map { "worst " + TimeResultView.offset($0).replacingOccurrences(of: " this phone", with: "") }
+                ?? "no answer"
         default:
             return nil
         }
@@ -160,7 +168,7 @@ struct HistoryTab: View {
     @State private var search = ""
     @State private var exportJob: ExportJob?
 
-    private static let filters: [ToolKind] = [.discovery, .ping, .trace, .ports, .dns, .http, .tls, .whois, .identify]
+    private static let filters: [ToolKind] = [.discovery, .ping, .trace, .ports, .dns, .http, .tls, .whois, .identify, .time]
 
     private var shown: [Run] {
         let q = search.trimmingCharacters(in: .whitespaces)
@@ -734,6 +742,10 @@ struct RunResultsSection: View {
             case .whois:
                 if let r = whoisRecord(data) {
                     Section { WhoisResultView(record: r).listRowInsets(EdgeInsets()).listRowBackground(Color.clear) }
+                }
+            case .time:
+                if let r = try? d.decode(TimeReport.self, from: data) {
+                    Section { TimeResultView(report: r).listRowInsets(EdgeInsets()).listRowBackground(Color.clear) }
                 }
             case .dns:
                 if let o = try? d.decode(Payload.DNSOutput.self, from: data) {

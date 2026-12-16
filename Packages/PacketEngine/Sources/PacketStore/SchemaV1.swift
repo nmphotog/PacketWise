@@ -113,7 +113,7 @@ public enum PacketWiseSchemaV1: VersionedSchema {
     // MARK: Stored value types (frozen with V1)
 
     public enum ToolKind: String, Codable, CaseIterable {
-        case discovery, ping, ports, dns, trace, whois, tls, identify, http, calculator, unknown
+        case discovery, ping, ports, dns, trace, whois, tls, identify, http, time, wake, calculator, unknown
     }
 
     public enum RunStatus: String, Codable {

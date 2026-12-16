@@ -49,6 +49,8 @@ public enum ExportColumns {
                               "body_bytes", "body_sha256", "tls_version", "trusted", "certificate_errors_ignored", "error"]
     public static let tlsCertificates = ["run_id", "host", "port", "tls_version", "cipher", "trusted", "position", "subject",
                                          "issuer", "not_before_utc", "not_after_utc", "key", "signature", "sha256", "names"]
+    public static let timeChecks = ["run_id", "server", "address", "offset_ms", "delay_ms", "stratum", "reference",
+                                    "leap", "root_dispersion_ms", "verdict", "error"]
     public static let whois = ["run_id", "query", "kind", "name", "registrar", "organization", "registry", "country",
                                "created_utc", "expires_utc", "origin_as", "source"]
 }

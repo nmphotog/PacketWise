@@ -181,14 +181,15 @@ struct CSVRows {
     private(set) var runs: [[String]] = []
     private(set) var hosts: [[String]] = [], ping: [[String]] = [], trace: [[String]] = [], ports: [[String]] = []
     private(set) var dns: [[String]] = [], identify: [[String]] = [], http: [[String]] = [], tls: [[String]] = []
-    private(set) var whois: [[String]] = []
+    private(set) var whois: [[String]] = [], time: [[String]] = []
 
     var documents: [(String, [String], [[String]])] {
         [("runs", ExportColumns.runs, runs), ("discover_hosts", ExportColumns.discoverHosts, hosts),
          ("ping_replies", ExportColumns.pingReplies, ping), ("trace_hops", ExportColumns.traceHops, trace),
          ("ports", ExportColumns.ports, ports), ("dns_records", ExportColumns.dnsRecords, dns),
          ("identify", ExportColumns.identify, identify), ("http", ExportColumns.http, http),
-         ("tls_certificates", ExportColumns.tlsCertificates, tls), ("whois", ExportColumns.whois, whois)]
+         ("tls_certificates", ExportColumns.tlsCertificates, tls), ("whois", ExportColumns.whois, whois),
+         ("time_checks", ExportColumns.timeChecks, time)]
     }
 
     private func num(_ d: Double?, _ f: String = "%.1f") -> String { d.map { String(format: f, $0) } ?? "" }
@@ -260,7 +261,13 @@ struct CSVRows {
             whois.append([id, r.query, r.kind, r.name ?? "", r.registrar ?? "", r.organization ?? "", r.registry ?? "",
                           r.country ?? "", Exporter.iso(r.created), Exporter.iso(r.expires), r.origin.map { "AS\($0.asn)" } ?? "",
                           r.source.protocolName + " " + r.source.server])
-        case .calculator, .unknown:
+        case .time:
+            guard let r = try? JSONDecoder().decode(TimeReport.self, from: data) else { return }
+            for c in r.checks {
+                time.append([id, c.server, c.address ?? "", num(c.offsetMs, "%.3f"), num(c.delayMs, "%.3f"), num(c.stratum),
+                             c.reference ?? "", num(c.leap), num(c.rootDispersionMs, "%.3f"), c.verdict.rawValue, c.error ?? c.kiss.map { "KoD \($0)" } ?? ""])
+            }
+        case .wake, .calculator, .unknown:
             break
         }
     }

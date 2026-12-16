@@ -27,6 +27,7 @@
 		AB0000000000000000000021 /* RunRecorder.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB0000000000000000000022 /* RunRecorder.swift */; };
 		AB0000000000000000000023 /* HistoryViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB0000000000000000000024 /* HistoryViews.swift */; };
 		AB0000000000000000000025 /* WhoisView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB0000000000000000000026 /* WhoisView.swift */; };
+		AB0000000000000000000037 /* TimeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB0000000000000000000038 /* TimeView.swift */; };
 		AB0000000000000000000027 /* IdentifyView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB0000000000000000000028 /* IdentifyView.swift */; };
 		AB0000000000000000000029 /* HTTPView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB0000000000000000000030 /* HTTPView.swift */; };
 		AB0000000000000000000031 /* TLSView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB0000000000000000000032 /* TLSView.swift */; };
@@ -56,6 +57,7 @@
 		AB0000000000000000000022 /* RunRecorder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RunRecorder.swift; sourceTree = "<group>"; };
 		AB0000000000000000000024 /* HistoryViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HistoryViews.swift; sourceTree = "<group>"; };
 		AB0000000000000000000026 /* WhoisView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WhoisView.swift; sourceTree = "<group>"; };
+		AB0000000000000000000038 /* TimeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TimeView.swift; sourceTree = "<group>"; };
 		AB0000000000000000000028 /* IdentifyView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IdentifyView.swift; sourceTree = "<group>"; };
 		AB0000000000000000000030 /* HTTPView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HTTPView.swift; sourceTree = "<group>"; };
 		AB0000000000000000000032 /* TLSView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TLSView.swift; sourceTree = "<group>"; };
@@ -97,6 +99,7 @@
 				AB0000000000000000000022 /* RunRecorder.swift */,
 				AB0000000000000000000024 /* HistoryViews.swift */,
 				AB0000000000000000000026 /* WhoisView.swift */,
+				AB0000000000000000000038 /* TimeView.swift */,
 				AB0000000000000000000028 /* IdentifyView.swift */,
 				AB0000000000000000000030 /* HTTPView.swift */,
 				AB0000000000000000000032 /* TLSView.swift */,
@@ -231,6 +234,7 @@
 				AB0000000000000000000021 /* RunRecorder.swift in Sources */,
 				AB0000000000000000000023 /* HistoryViews.swift in Sources */,
 				AB0000000000000000000025 /* WhoisView.swift in Sources */,
+				AB0000000000000000000037 /* TimeView.swift in Sources */,
 				AB0000000000000000000027 /* IdentifyView.swift in Sources */,
 				AB0000000000000000000029 /* HTTPView.swift in Sources */,
 				AB0000000000000000000031 /* TLSView.swift in Sources */,
