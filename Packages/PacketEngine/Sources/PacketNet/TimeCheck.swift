@@ -39,7 +39,7 @@ public enum TimeClientError: Error, LocalizedError {
     public var errorDescription: String? {
         switch self {
         case .socket(let e): "Couldn't open a UDP socket: \(e)"
-        case .noReply: "No reply on UDP 123 within 3 s."
+        case .noReply: "No NTP server answered on UDP 123 within 3 s. Many gateways and firewalls only serve time once it is turned on."
         case .bad(let e): "Unusable reply: \(e)"
         }
     }
