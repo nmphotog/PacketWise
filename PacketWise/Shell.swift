@@ -185,8 +185,7 @@ struct NetworkCard: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(16)
-        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 20))
+        .card()
         .onChange(of: snapshot.ipv4) {   // a different network makes the old public IP wrong
             publicIP = nil
             publicState = .idle
@@ -345,8 +344,7 @@ struct LocalNetworkBanner: View {
                 .font(.footnote.weight(.semibold))
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(16)
-            .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 20))
+            .card()
         }
     }
 }
@@ -409,6 +407,13 @@ extension View {
 
 /// The tools' bottom button: a centered capsule sized to its label, not the full width. Running
 /// a tool also hides the keyboard so the results are in view.
+extension View {
+    /// The raised, rounded panel every screen builds on.
+    func card(padding: CGFloat = 16) -> some View {
+        self.padding(padding).background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 20))
+    }
+}
+
 struct ActionButton: View {
     let title: String
     var isStop = false

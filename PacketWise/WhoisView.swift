@@ -76,7 +76,7 @@ struct WhoisView: View {
                 setup
                 if let e = model.errorText {
                     Text(e).font(.footnote).foregroundStyle(.orange).frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(16).background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 20))
+                        .card()
                 }
                 if let r = model.record {
                     WhoisResultView(record: r) { model.lookUp($0) }
@@ -128,8 +128,7 @@ struct WhoisView: View {
             Text("Looks up public registries (RDAP, or classic WHOIS where a domain has no RDAP). What you look up is sent to them.")
                 .font(.caption).foregroundStyle(.secondary)
         }
-        .padding(16)
-        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 20))
+        .card()
     }
 
     private func chip(_ title: String, mono: Bool = false, _ action: @escaping () -> Void) -> some View {
@@ -242,8 +241,7 @@ struct WhoisResultView: View {
             content()
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(16)
-        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 20))
+        .card()
     }
 
     private func row(_ label: String, _ value: String, dim: Bool = false, tint: Color? = nil) -> some View {

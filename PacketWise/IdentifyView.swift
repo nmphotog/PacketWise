@@ -56,7 +56,7 @@ struct IdentifyView: View {
                 setup
                 if let e = model.errorText {
                     Text(e).font(.footnote).foregroundStyle(.orange).frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(16).background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 20))
+                        .card()
                 }
                 if model.isRunning {
                     HStack(spacing: 10) {
@@ -122,8 +122,7 @@ struct IdentifyView: View {
             Text("Banners are read, never answered: PacketWise connects, waits up to 2 s for the greeting, and hangs up. Web ports get one HEAD / that names PacketWise.")
                 .font(.caption).foregroundStyle(.secondary)
         }
-        .padding(16)
-        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 20))
+        .card()
     }
 }
 
@@ -165,8 +164,7 @@ struct IdentifyResultView: View {
             Text(report.address).font(.caption.monospaced()).foregroundStyle(.secondary).textSelection(.enabled)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(16)
-        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 20))
+        .card()
     }
 
     /// A web address for ports that speak HTTP: plain on 80, 8000 and 8080; TLS on 443 and 8443.
@@ -250,7 +248,6 @@ struct IdentifyResultView: View {
             content()
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(16)
-        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 20))
+        .card()
     }
 }

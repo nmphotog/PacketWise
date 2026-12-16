@@ -64,7 +64,7 @@ struct TLSView: View {
                 setup
                 if let e = model.errorText {
                     Text(e).font(.footnote).foregroundStyle(.orange).frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(16).background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 20))
+                        .card()
                 }
                 if model.isRunning { ProgressView().frame(maxWidth: .infinity) }
                 if let r = model.report { TLSResultView(report: r) }
@@ -166,8 +166,7 @@ struct TLSView: View {
                 return Text("\(head)  \(rest)").font(.footnote)
             }
         }
-        .padding(16)
-        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 20))
+        .card()
     }
 }
 
@@ -318,7 +317,6 @@ struct TLSResultView: View {
             content()
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(16)
-        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 20))
+        .card()
     }
 }

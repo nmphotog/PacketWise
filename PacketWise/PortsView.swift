@@ -137,7 +137,7 @@ struct PortsView: View {
                 setup
                 if let e = model.errorText {
                     Text(e).font(.footnote).foregroundStyle(.orange).frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(16).background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 20))
+                        .card()
                 }
                 if !model.rows.isEmpty { results }
             }
@@ -217,8 +217,7 @@ struct PortsView: View {
                 Text("\(head)  \(rest)").font(.footnote)
             }
         }
-        .padding(16)
-        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 20))
+        .card()
     }
 
     @ViewBuilder
@@ -282,8 +281,7 @@ struct PortsView: View {
                 .accessibilityElement(children: .combine)
             }
         }
-        .padding(16)
-        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 20))
+        .card()
     }
 
     private func countLabel(_ n: Int, _ label: String, _ color: Color) -> some View {

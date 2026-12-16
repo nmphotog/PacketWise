@@ -112,8 +112,7 @@ struct CurrentSiteCard: View {
             .padding(.top, 6)
             Text("New runs are filed here. Ends by itself 4 hours after the last run.").font(.caption).foregroundStyle(.secondary)
         }
-        .padding(16)
-        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 20))
+        .card()
         .overlay(RoundedRectangle(cornerRadius: 20).stroke(.tint, lineWidth: 1.5))
     }
 }
@@ -203,8 +202,7 @@ struct ActiveSiteBanner: View {
                     Spacer()
                     Button("End") { ActiveSite.end() }.font(.subheadline.weight(.semibold))
                 }
-                .padding(14)
-                .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 20))
+                .card(padding: 14)
             } else if let site = s.site, let ended = s.ended {
                 HStack(alignment: .top, spacing: 10) {
                     Image(systemName: "mappin.and.ellipse").foregroundStyle(.secondary)
@@ -221,8 +219,7 @@ struct ActiveSiteBanner: View {
                     }
                     Spacer(minLength: 0)
                 }
-                .padding(14)
-                .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 20))
+                .card(padding: 14)
                 .overlay(RoundedRectangle(cornerRadius: 20).stroke(Color(.separator), lineWidth: 1))
             }
         }

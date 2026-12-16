@@ -150,8 +150,7 @@ struct WakeView: View {
                 Text("Join Wi-Fi or plug in Ethernet: Wake only goes out on a local network.").font(.caption).foregroundStyle(.orange)
             }
         }
-        .padding(16)
-        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 20))
+        .card()
         .disabled(model.isRunning)
     }
 
@@ -170,8 +169,7 @@ struct WakeView: View {
         }
         .font(.subheadline)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(16)
-        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 20))
+        .card()
     }
 
     private func chip(_ title: String, on: Bool, _ action: @escaping () -> Void) -> some View {

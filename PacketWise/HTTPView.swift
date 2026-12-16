@@ -66,7 +66,7 @@ struct HTTPView: View {
                 request
                 if let e = model.errorText {
                     Text(e).font(.footnote).foregroundStyle(.orange).frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(16).background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 20))
+                        .card()
                 }
                 if model.isRunning { ProgressView().frame(maxWidth: .infinity) }
                 if let r = model.report { HTTPResultView(report: r) }
@@ -154,8 +154,7 @@ struct HTTPView: View {
                 return Text("\(head)  \(rest)\(insecure)").font(.footnote)
             }
         }
-        .padding(16)
-        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 20))
+        .card()
     }
 }
 
@@ -203,8 +202,7 @@ struct HTTPResultView: View {
                 .textSelection(.enabled)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(16)
-        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 20))
+        .card()
     }
 
     private struct Phase { let name: String; let ms: Double; let offset: Double; let color: Color }
@@ -330,7 +328,6 @@ struct HTTPResultView: View {
             content()
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(16)
-        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 20))
+        .card()
     }
 }

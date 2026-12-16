@@ -213,8 +213,7 @@ struct TraceView: View {
                 Text("\(head)  \(rest)").font(.footnote)
             }
         }
-        .padding(16)
-        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 20))
+        .card()
     }
 
     private var modeNote: String {
@@ -251,8 +250,7 @@ struct TraceView: View {
                     .font(.footnote).foregroundStyle(.secondary).padding(.top, 8)
             }
         }
-        .padding(16)
-        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 20))
+        .card()
     }
 
     private func hopRow(_ hop: TraceHop) -> some View {

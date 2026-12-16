@@ -85,8 +85,7 @@ struct TimeView: View {
             Text("Plain NTP on UDP 123: one question to each server you pick. PacketWise reads clocks; it never sets one.")
                 .font(.caption).foregroundStyle(.secondary)
         }
-        .padding(16)
-        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 20))
+        .card()
         .disabled(model.isRunning)
     }
 }
@@ -123,8 +122,7 @@ struct TimeResultView: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(16)
-        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 20))
+        .card()
     }
 
     /// "12 ms ahead of this phone", "4.8 s behind this phone".

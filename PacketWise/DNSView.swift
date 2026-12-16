@@ -274,8 +274,7 @@ struct DNSView: View {
                 Text("\(head)  \(rest)").font(.footnote)
             }
         }
-        .padding(16)
-        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 20))
+        .card()
     }
 
     @ViewBuilder
@@ -313,8 +312,7 @@ struct DNSView: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(16)
-        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 20))
+        .card()
     }
 
     private func txtTexts(_ d: DNSResult) -> [String] {
@@ -446,8 +444,7 @@ struct AllResultCard: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(16)
-        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 20))
+        .card()
     }
 
     @ViewBuilder private var txtSection: some View {

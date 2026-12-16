@@ -176,8 +176,7 @@ struct PingView: View {
             }
             .disabled(model.isRunning)
         }
-        .padding(16)
-        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 20))
+        .card()
     }
 
     private var summary: String {
@@ -256,8 +255,7 @@ struct PingView: View {
             }
         }
         .font(.subheadline)
-        .padding(16)
-        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 20))
+        .card()
     }
 
     // MARK: Results
@@ -272,8 +270,7 @@ struct PingView: View {
             Divider()
             ForEach(model.replies.suffix(100).reversed()) { r in replyRow(r) }
         }
-        .padding(16)
-        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 20))
+        .card()
     }
 
     private var statsGrid: some View {
