@@ -1,6 +1,7 @@
 import Foundation
 import Testing
 @testable import PacketNet
+import PacketCore
 
 @Test func pingLoopbackEndToEnd() async throws {
     var options = PingOptions()
@@ -27,5 +28,21 @@ import Testing
     let hits = try await ICMPSweep.run(targets: ["127.0.0.1", "192.0.2.77"], timeout: .milliseconds(500), run: run)
     #expect(hits.map(\.address) == ["127.0.0.1"])
     #expect((hits.first?.rttMs ?? 99) < 50)
+    #expect(await Courier.shared.takeLog(for: run).count == 2)
+}
+
+@Test func pathMTUOnLoopbackIsFullSizeInTwoProbes() async throws {
+    let run = UUID()
+    var done: PathMTUSearch?
+    var probes = 0
+    for try await e in PathMTUFinder.run(host: "127.0.0.1", run: run) {
+        switch e {
+        case .probe: probes += 1
+        case .done(let s): done = s
+        }
+    }
+    let s = try #require(done)
+    #expect(s.fullSize && s.mtu == 1500 && !s.blackHole)
+    #expect(probes == 2)                                           // the baseline, then 1500 crosses
     #expect(await Courier.shared.takeLog(for: run).count == 2)
 }

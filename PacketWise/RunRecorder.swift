@@ -123,7 +123,9 @@ enum Payload {
         var intervalMs: Double; var timeoutMs: Double; var count: Int? }
     struct PingReplyOut: Codable { var seq: Int; var rttMs: Double?; var ttl: Int?; var ipID: UInt16?; var from: String?; var problem: String? }
     struct PingOutput: Codable { var replies: [PingReplyOut]; var sent: Int; var received: Int
-        var minMs: Double?; var avgMs: Double?; var maxMs: Double?; var jitterMs: Double?; var lossPercent: Double }
+        var minMs: Double?; var avgMs: Double?; var maxMs: Double?; var jitterMs: Double?; var lossPercent: Double
+        /// Set by a path-MTU search: the MTU found, and in words how too-big packets were treated.
+        var pathMTU: Int? = nil; var mtuVerdict: String? = nil }
 
     struct TraceParams: Codable { var mode: String; var tcpPort: UInt16; var udpBasePort: UInt16
         var firstHop: Int; var maxHops: Int; var probesPerHop: Int; var timeoutMs: Double }

@@ -14,6 +14,12 @@ final class PingModel {
     private(set) var error: String?
     private var task: Task<Void, Never>?
 
+    /// A path-MTU search: its probes so far, then its result.
+    struct MTUProbe: Identifiable { let id: Int; let payload: Int; let outcome: PathMTUSearch.Outcome }
+    private(set) var mtuProbes: [MTUProbe] = []
+    private(set) var mtuResult: PathMTUSearch?
+    private(set) var findingMTU = false
+
     init(target: String) { self.target = target }
 
     func toggle() { isRunning ? stop() : start() }
@@ -24,6 +30,7 @@ final class PingModel {
         replies = []
         stats = PingStats()
         error = nil
+        mtuProbes = []; mtuResult = nil
         isRunning = true
         let opts = options
         let runID = UUID(), started = Date.now
@@ -46,13 +53,62 @@ final class PingModel {
 
     func stop() { task?.cancel() }
 
-    private func record(_ host: String, _ o: PingOptions, _ runID: UUID, _ started: Date, cancelled: Bool, _ failure: String?) {
+    /// Pings with DF set, halving the payload, to find the largest packet that crosses the path.
+    func findMTU() {
+        let host = target.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !host.isEmpty, !isRunning else { return }
+        replies = []; stats = PingStats(); error = nil
+        mtuProbes = []; mtuResult = nil
+        isRunning = true; findingMTU = true
+        let runID = UUID(), started = Date.now
+        task = Task {
+            var failure: String?
+            do {
+                for try await e in PathMTUFinder.run(host: host, run: runID) {
+                    switch e {
+                    case .probe(let payload, let reply, let outcome):
+                        replies.append(reply)
+                        stats.record(reply.rttMs)
+                        mtuProbes.append(MTUProbe(id: mtuProbes.count, payload: payload, outcome: outcome))
+                    case .done(let s):
+                        mtuResult = s
+                    }
+                }
+            } catch is CancellationError {
+            } catch {
+                self.error = error.localizedDescription
+                failure = self.error
+            }
+            isRunning = false; findingMTU = false
+            var o = PingOptions(); o.dontFragment = true; o.count = replies.count
+            record(host, o, runID, started, cancelled: Task.isCancelled, failure, mtu: mtuResult)
+        }
+    }
+
+    /// Sets this ping to the largest payload that crossed, with DF on.
+    func useLargestPayload() {
+        guard let r = mtuResult else { return }
+        options.payloadSize = r.fits
+        options.dontFragment = true
+    }
+
+    static func verdict(_ s: PathMTUSearch) -> String {
+        if s.fullSize { return "Full-size packets cross: 1500 or more." }
+        if s.blackHole {
+            return "Bigger packets vanish with no \"fragmentation needed\" reply: a path MTU black hole. Large transfers across this path can stall."
+        }
+        return "A router answered \"fragmentation needed\" for bigger packets."
+    }
+
+    private func record(_ host: String, _ o: PingOptions, _ runID: UUID, _ started: Date, cancelled: Bool, _ failure: String?,
+                        mtu: PathMTUSearch? = nil) {
         let params = Payload.PingParams(payloadSize: o.payloadSize, ttl: o.ttl, dontFragment: o.dontFragment,
                                         intervalMs: Payload.ms(o.interval), timeoutMs: Payload.ms(o.timeout), count: o.count)
         let out = Payload.PingOutput(
             replies: replies.map { .init(seq: $0.sequence, rttMs: $0.rttMs, ttl: $0.ttl, ipID: $0.ipID, from: $0.from, problem: $0.problem) },
             sent: stats.sent, received: stats.received, minMs: stats.minMs, avgMs: stats.avgMs, maxMs: stats.maxMs,
-            jitterMs: stats.jitterMs, lossPercent: stats.lossPercent)
+            jitterMs: stats.jitterMs, lossPercent: stats.lossPercent,
+            pathMTU: mtu?.mtu, mtuVerdict: mtu.map(Self.verdict))
         Task { await RunRecorder.save(tool: .ping, target: host, startedAt: started, runID: runID,
                                       cancelled: cancelled, error: failure, parameters: params, output: out) }
     }
@@ -71,6 +127,7 @@ struct PingView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 setupCard
+                if model.findingMTU || model.mtuResult != nil { mtuCard }
                 if !model.replies.isEmpty || model.error != nil { resultsCard }
             }
             .padding(16)
@@ -80,7 +137,7 @@ struct PingView: View {
         .siteChip()
         .navigationBarTitleDisplayMode(.inline)
         .safeAreaInset(edge: .bottom) {
-            ActionButton(title: model.isRunning ? "Stop" : "Start", isStop: model.isRunning,
+            ActionButton(title: model.isRunning ? (model.findingMTU ? "Stop search" : "Stop") : "Start", isStop: model.isRunning,
                          disabled: model.target.isEmpty, action: model.toggle)
         }
         .scrollDismissesKeyboard(.interactively)
@@ -146,6 +203,10 @@ struct PingView: View {
             }
             Stepper("Payload \(model.options.payloadSize) bytes", value: $model.options.payloadSize, in: 0...1472, step: 8)
             Toggle("Don't fragment (DF)", isOn: $model.options.dontFragment)
+            Button { showAdvanced = false; model.findMTU() } label: {
+                Text("Find path MTU ›").fontWeight(.semibold).frame(minHeight: 44)
+            }
+            .disabled(model.target.isEmpty)
             Toggle("Set TTL", isOn: Binding(
                 get: { model.options.ttl != nil },
                 set: { model.options.ttl = $0 ? 64 : nil }))
@@ -154,6 +215,49 @@ struct PingView: View {
             }
         }
         .font(.subheadline)
+    }
+
+    // MARK: Path MTU
+
+    private var mtuCard: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(alignment: .firstTextBaseline) {
+                Text("Path MTU").font(.subheadline.weight(.semibold))
+                Spacer()
+                if let r = model.mtuResult {
+                    Text(verbatim: r.fullSize ? "≥ \(r.mtu)" : String(r.mtu))
+                        .font(.system(.title, design: .monospaced).weight(.bold))
+                        .foregroundStyle(r.fullSize ? Color.green : Color.orange)
+                } else {
+                    ProgressView()
+                }
+            }
+            if let r = model.mtuResult {
+                LabeledContent("Largest payload with DF", value: "\(r.fits) B")
+                if !r.fullSize { LabeledContent("First too big", value: "\(r.fails) B (\(r.fails + PathMTUSearch.headerBytes) on the wire)") }
+                LabeledContent("Probes", value: "\(r.probes + 1)")
+                Text(PingModel.verdict(r)).font(.footnote)
+                    .foregroundStyle(r.blackHole ? AnyShapeStyle(.orange) : AnyShapeStyle(.secondary))
+                if model.options.payloadSize != r.fits || !model.options.dontFragment {
+                    Button("Use \(r.fits) B for this ping") { model.useLargestPayload() }
+                        .font(.subheadline.weight(.semibold)).frame(minHeight: 44)
+                }
+            } else {
+                Text("Trying sizes with Don't Fragment set…").font(.footnote).foregroundStyle(.secondary)
+            }
+            ForEach(model.mtuProbes) { p in
+                HStack {
+                    Text(verbatim: "\(p.payload + PathMTUSearch.headerBytes) B").frame(minWidth: 70, alignment: .leading)
+                    Text(p.outcome == .crossed ? "crossed" : p.outcome == .refused ? "too big (refused)" : "no answer")
+                        .foregroundStyle(p.outcome == .crossed ? Color.green : Color.orange)
+                    Spacer()
+                }
+                .font(.system(.footnote, design: .monospaced))
+            }
+        }
+        .font(.subheadline)
+        .padding(16)
+        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 20))
     }
 
     // MARK: Results
