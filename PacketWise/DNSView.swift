@@ -30,6 +30,15 @@ final class DNSModel {
     private(set) var order: [String] = []
     private(set) var isRunning = false
     private(set) var queriedName = ""
+    private(set) var queriedType: DNSType? = .a
+
+    /// Looks up one name's TXT records: the hint chips under an SPF-only answer.
+    func lookUpTXT(_ n: String) {
+        guard !isRunning else { return }
+        name = n
+        type = .txt
+        run()
+    }
 
     /// The types All asks for, one query each. Never ANY: most servers refuse it (RFC 8482).
     static let allTypes: [DNSType] = [.a, .aaaa, .cname, .mx, .ns, .soa, .txt, .caa]
@@ -79,6 +88,7 @@ final class DNSModel {
         if rev != nil { type = .ptr }
         let qname = rev ?? raw
         queriedName = qname
+        queriedType = type
         let servers = selectedServers
         order = servers
         results = [:]
@@ -177,6 +187,8 @@ final class DNSModel {
 struct DNSView: View {
     @State private var model: DNSModel
     @State private var showAdvanced = false
+    @State private var askGitHubOwner = false
+    @State private var githubOwner = ""
 
     init(systemResolvers: [String]) {
         _model = State(initialValue: DNSModel(system: systemResolvers))
@@ -203,6 +215,16 @@ struct DNSView: View {
                          disabled: model.isRunning || model.selectedServers.isEmpty, action: model.run)
         }
         .keyboardDone()
+        .alert("GitHub Pages check", isPresented: $askGitHubOwner) {
+            TextField("user or organization", text: $githubOwner)
+                .textInputAutocapitalization(.never).autocorrectionDisabled()
+            Button("Look up") {
+                if let n = TXTTriage.githubChallenge(owner: githubOwner, name: model.queriedName) { model.lookUpTXT(n) }
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("The record is named after the GitHub user or organization that owns the site.")
+        }
     }
 
     private var setup: some View {
@@ -282,6 +304,9 @@ struct DNSView: View {
                     ForEach(Array(d.response.authority.enumerated()), id: \.offset) { recordRow($0.element, dim: true) }
                 } else {
                     ForEach(Array(d.response.answers.enumerated()), id: \.offset) { recordRow($0.element, dim: false) }
+                    if model.queriedType == .txt, let hints = TXTTriage.underscoreHints(name: model.queriedName, texts: txtTexts(d)) {
+                        underscoreHint(hints)
+                    }
                 }
             case .failure(let e):
                 Text(e.localizedDescription).font(.footnote).foregroundStyle(.orange)
@@ -290,6 +315,41 @@ struct DNSView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(16)
         .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 20))
+    }
+
+    private func txtTexts(_ d: DNSResult) -> [String] {
+        d.response.answers.compactMap { if case .txt(let p) = $0.data { p.joined() } else { nil } }
+    }
+
+    /// Under an SPF-only TXT answer: the underscore names where verification and policy records usually sit.
+    private func underscoreHint(_ hints: [String]) -> some View {
+        let q = model.queriedName
+        let base = q.hasSuffix(".") ? String(q.dropLast()) : q
+        return VStack(alignment: .leading, spacing: 8) {
+            Text("\(Text("Only SPF here.").fontWeight(.semibold)) Verification and policy records usually sit on underscore names. Look up:")
+                .font(.footnote)
+            FlowLayout(spacing: 8) {
+                ForEach(hints, id: \.self) { h in
+                    hintChip(String(h.dropLast(base.count + 1))) {
+                        model.lookUpTXT(h)
+                    }
+                }
+                hintChip("_github-pages-challenge-…") { githubOwner = ""; askGitHubOwner = true }
+            }
+        }
+        .padding(12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(.tint.opacity(0.15), in: RoundedRectangle(cornerRadius: 14))
+        .disabled(model.isRunning)
+    }
+
+    private func hintChip(_ title: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(verbatim: title).font(.caption.monospaced())
+                .padding(.horizontal, 12).frame(minHeight: 44)
+                .background(Color(.tertiarySystemGroupedBackground), in: Capsule())
+        }
+        .buttonStyle(.plain)
     }
 
     private func recordRow(_ rec: DNSRecord, dim: Bool) -> some View {

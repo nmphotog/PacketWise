@@ -49,4 +49,23 @@ public enum TXTTriage {
         r.groups = order.map { Group(key: $0, values: byKey[$0]!) }
         return r
     }
+
+    /// When a name's TXT answer is SPF and nothing else, the records people look for (DMARC, ACME,
+    /// DKIM, site verification) usually sit on underscore names under it. Returns those names to try,
+    /// or nil when the hint doesn't apply (other TXT records present, or the name is itself an underscore name).
+    public static func underscoreHints(name: String, texts: [String]) -> [String]? {
+        guard !texts.isEmpty, texts.allSatisfy({ pinnedKind($0) == .spf }) else { return nil }
+        let n = name.hasSuffix(".") ? String(name.dropLast()) : name
+        guard !n.isEmpty, !n.hasPrefix("_") else { return nil }
+        return ["_dmarc", "_acme-challenge", "default._domainkey"].map { "\($0).\(n)" }
+    }
+
+    /// GitHub Pages' domain check: `_github-pages-challenge-<owner>.<name>`, nil when the owner isn't a GitHub name.
+    public static func githubChallenge(owner: String, name: String) -> String? {
+        let o = String(owner.drop { $0 == " " }.reversed().drop { $0 == " " }.reversed())
+        guard !o.isEmpty, o.count <= 39, o.allSatisfy({ $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "-") }),
+              !o.hasPrefix("-") else { return nil }
+        let n = name.hasSuffix(".") ? String(name.dropLast()) : name
+        return "_github-pages-challenge-\(o).\(n)"
+    }
 }

@@ -25,3 +25,14 @@ import Testing
     #expect(TXTTriage.pinnedKind("v=spf10") == .spf)   // prefix match is good enough for display
     #expect(TXTTriage.triage([]) == TXTTriage.Result())
 }
+
+@Test func underscoreHintOnlyWhenTXTIsSPFAlone() {
+    #expect(TXTTriage.underscoreHints(name: "example.com.", texts: ["v=spf1 -all"])
+            == ["_dmarc.example.com", "_acme-challenge.example.com", "default._domainkey.example.com"])
+    #expect(TXTTriage.underscoreHints(name: "example.com", texts: ["v=spf1 -all", "google-site-verification=x"]) == nil)
+    #expect(TXTTriage.underscoreHints(name: "example.com", texts: []) == nil)
+    #expect(TXTTriage.underscoreHints(name: "_dmarc.example.com", texts: ["v=spf1 -all"]) == nil)
+    #expect(TXTTriage.githubChallenge(owner: "nmphotog", name: "packetwise.app") == "_github-pages-challenge-nmphotog.packetwise.app")
+    #expect(TXTTriage.githubChallenge(owner: "bad name", name: "x.org") == nil)
+    #expect(TXTTriage.githubChallenge(owner: "-x", name: "x.org") == nil)
+}
