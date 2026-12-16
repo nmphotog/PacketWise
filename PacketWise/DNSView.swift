@@ -328,26 +328,17 @@ struct DNSView: View {
                 .font(.footnote)
             FlowLayout(spacing: 8) {
                 ForEach(hints, id: \.self) { h in
-                    hintChip(String(h.dropLast(base.count + 1))) {
+                    Chip(String(h.dropLast(base.count + 1)), font: .caption.monospaced()) {
                         model.lookUpTXT(h)
                     }
                 }
-                hintChip("_github-pages-challenge-…") { githubOwner = ""; askGitHubOwner = true }
+                Chip("_github-pages-challenge-…", font: .caption.monospaced()) { githubOwner = ""; askGitHubOwner = true }
             }
         }
         .padding(12)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(.tint.opacity(0.15), in: RoundedRectangle(cornerRadius: 14))
         .disabled(model.isRunning)
-    }
-
-    private func hintChip(_ title: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Text(verbatim: title).font(.caption.monospaced())
-                .padding(.horizontal, 12).frame(minHeight: 44)
-                .background(Color(.tertiarySystemGroupedBackground), in: Capsule())
-        }
-        .buttonStyle(.plain)
     }
 
     private func recordRow(_ rec: DNSRecord, dim: Bool) -> some View {

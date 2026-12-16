@@ -407,6 +407,31 @@ extension View {
 
 /// The tools' bottom button: a centered capsule sized to its label, not the full width. Running
 /// a tool also hides the keyboard so the results are in view.
+/// A capsule button: an action, or with `isOn` one choice of several.
+struct Chip: View {
+    let title: String
+    var font: Font = .footnote
+    var isOn: Bool? = nil
+    var minHeight: CGFloat = 44
+    let action: () -> Void
+
+    init(_ title: String, font: Font = .footnote, isOn: Bool? = nil, minHeight: CGFloat = 44, action: @escaping () -> Void) {
+        self.title = title; self.font = font; self.isOn = isOn; self.minHeight = minHeight; self.action = action
+    }
+
+    var body: some View {
+        let on = isOn == true
+        Button(action: action) {
+            Text(verbatim: title).font(font)
+                .padding(.horizontal, 12).frame(minHeight: minHeight)
+                .background(on ? AnyShapeStyle(.tint.opacity(0.25)) : AnyShapeStyle(Color(.tertiarySystemGroupedBackground)), in: Capsule())
+                .overlay(Capsule().stroke(on ? AnyShapeStyle(.tint) : AnyShapeStyle(.clear), lineWidth: 1))
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(on ? .isSelected : [])
+    }
+}
+
 extension View {
     /// The raised, rounded panel every screen builds on.
     func card(padding: CGFloat = 16) -> some View {

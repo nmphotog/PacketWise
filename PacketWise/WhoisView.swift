@@ -121,8 +121,8 @@ struct WhoisView: View {
 
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 8) {
-                    chip(model.lookingUpPublicIP ? "Getting public IP…" : "My public IP") { model.myPublicIP() }
-                    ForEach(recent, id: \.self) { t in chip(t, mono: true) { model.lookUp(t) } }
+                    Chip(model.lookingUpPublicIP ? "Getting public IP…" : "My public IP", minHeight: 36) { model.myPublicIP() }
+                    ForEach(recent, id: \.self) { t in Chip(t, font: .footnote.monospaced(), minHeight: 36) { model.lookUp(t) } }
                 }
             }
             Text("Looks up public registries (RDAP, or classic WHOIS where a domain has no RDAP). What you look up is sent to them.")
@@ -131,14 +131,6 @@ struct WhoisView: View {
         .card()
     }
 
-    private func chip(_ title: String, mono: Bool = false, _ action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Text(title).font(mono ? .footnote.monospaced() : .footnote)
-                .padding(.horizontal, 12).frame(minHeight: 36)
-                .background(Color(.tertiarySystemGroupedBackground), in: Capsule())
-        }
-        .buttonStyle(.plain)
-    }
 }
 
 /// A registration record, laid out by kind. Used live and in History.

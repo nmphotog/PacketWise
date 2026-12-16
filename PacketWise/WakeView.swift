@@ -116,7 +116,7 @@ struct WakeView: View {
             if !recent.isEmpty {
                 FlowLayout(spacing: 8) {
                     ForEach(recent, id: \.mac) { r in
-                        chip(r.label.isEmpty ? r.mac : "\(r.label) · \(r.mac)", on: model.parsedMAC.map(WakeOnLAN.text) == r.mac) {
+                        Chip(r.label.isEmpty ? r.mac : "\(r.label) · \(r.mac)", font: .footnote.monospaced(), isOn: model.parsedMAC.map(WakeOnLAN.text) == r.mac) {
                             model.mac = r.mac
                         }
                     }
@@ -125,9 +125,9 @@ struct WakeView: View {
 
             Text("Send to").font(.footnote).foregroundStyle(.secondary)
             FlowLayout(spacing: 8) {
-                chip("This subnet" + (model.subnetBroadcast.map { " · \($0)" } ?? ""), on: model.destination == .subnet) { model.destination = .subnet }
-                chip("255.255.255.255", on: model.destination == .all) { model.destination = .all }
-                chip("Host IP…", on: model.destination == .host) { model.destination = .host }
+                Chip("This subnet" + (model.subnetBroadcast.map { " · \($0)" } ?? ""), font: .footnote.monospaced(), isOn: model.destination == .subnet) { model.destination = .subnet }
+                Chip("255.255.255.255", font: .footnote.monospaced(), isOn: model.destination == .all) { model.destination = .all }
+                Chip("Host IP…", font: .footnote.monospaced(), isOn: model.destination == .host) { model.destination = .host }
             }
             if model.destination != .host {
                 Text("Broadcast needs Apple's multicast entitlement, which PacketWise is still waiting on. Until it arrives iOS may refuse the send; a host IP works now.")
@@ -143,8 +143,8 @@ struct WakeView: View {
             }
             Text("UDP port").font(.footnote).foregroundStyle(.secondary)
             FlowLayout(spacing: 8) {
-                chip("9", on: model.port == 9) { model.port = 9 }
-                chip("7", on: model.port == 7) { model.port = 7 }
+                Chip("9", font: .footnote.monospaced(), isOn: model.port == 9) { model.port = 9 }
+                Chip("7", font: .footnote.monospaced(), isOn: model.port == 7) { model.port = 7 }
             }
             if model.interface == nil {
                 Text("Join Wi-Fi or plug in Ethernet: Wake only goes out on a local network.").font(.caption).foregroundStyle(.orange)
@@ -172,14 +172,4 @@ struct WakeView: View {
         .card()
     }
 
-    private func chip(_ title: String, on: Bool, _ action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Text(verbatim: title).font(.footnote.monospaced())
-                .padding(.horizontal, 12).frame(minHeight: 44)
-                .background(on ? AnyShapeStyle(.tint.opacity(0.25)) : AnyShapeStyle(Color(.tertiarySystemGroupedBackground)), in: Capsule())
-                .overlay(Capsule().stroke(on ? AnyShapeStyle(.tint) : AnyShapeStyle(.clear), lineWidth: 1))
-        }
-        .buttonStyle(.plain)
-        .accessibilityAddTraits(on ? .isSelected : [])
-    }
 }

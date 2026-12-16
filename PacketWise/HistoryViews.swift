@@ -194,8 +194,8 @@ struct HistoryTab: View {
                 Section {
                     ScrollView(.horizontal, showsIndicators: false) {
                         HStack(spacing: 8) {
-                            chip("All", filter == nil) { filter = nil }
-                            ForEach(Self.filters, id: \.self) { t in chip(t.title, filter == t) { filter = t } }
+                            Chip("All", font: .subheadline, isOn: filter == nil, minHeight: 34) { filter = nil }
+                            ForEach(Self.filters, id: \.self) { t in Chip(t.title, font: .subheadline, isOn: filter == t, minHeight: 34) { filter = t } }
                         }
                     }
                 }
@@ -237,17 +237,6 @@ struct HistoryTab: View {
             }
             .sheet(item: $exportJob) { ExportSheet(job: $0) }
         }
-    }
-
-    private func chip(_ title: String, _ on: Bool, _ action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Text(title).font(.subheadline)
-                .padding(.horizontal, 12).frame(minHeight: 34)
-                .background(on ? AnyShapeStyle(.tint.opacity(0.25)) : AnyShapeStyle(Color(.tertiarySystemGroupedBackground)), in: Capsule())
-                .overlay(Capsule().stroke(on ? AnyShapeStyle(.tint) : AnyShapeStyle(.clear), lineWidth: 1))
-        }
-        .buttonStyle(.plain)
-        .accessibilityAddTraits(on ? .isSelected : [])
     }
 
     private func delete(_ run: Run) {
