@@ -292,3 +292,35 @@ struct PortsView: View {
         switch o { case .open: .green; case .closed: .secondary; case .filtered: .orange }
     }
 }
+
+// MARK: - Saved runs
+
+extension SavedRunKind {
+    static let ports = SavedRunKind(
+        kind: .ports, tool: .ports,
+        summary: { _, data in
+            guard let o = try? JSONDecoder().decode(Payload.PortsOutput.self, from: data) else { return nil }
+            let open = o.rows.filter { $0.outcome == "open" }.count
+            let rejected = o.rows.filter { $0.outcome == "rejected" }.count
+            return "\(o.rows.count) ports · \(open) open" + (rejected > 0 ? ", \(rejected) rejected" : "")
+        },
+        detail: { _, data in
+            guard let o = try? JSONDecoder().decode(Payload.PortsOutput.self, from: data) else { return nil }
+            return AnyView(Section("Ports") {
+                ForEach(o.rows, id: \.port) { r in
+                    HStack {
+                        Text("\(r.port)").font(.subheadline.monospaced()).frame(minWidth: 56, alignment: .leading)
+                        Text(r.service ?? "").font(.subheadline).foregroundStyle(.secondary)
+                        Spacer()
+                        Text(r.outcome).font(.caption.weight(.semibold))
+                            .foregroundStyle(r.outcome == "open" ? .green : (r.outcome == "rejected" ? .yellow : .secondary))
+                        if let ms = r.rttMs { Text(String(format: "%.0f ms", ms)).font(.caption.monospaced()).foregroundStyle(.secondary) }
+                    }
+                }
+            })
+        },
+        tables: [CSVTable(name: "ports", columns: ExportColumns.ports) { id, run, data in
+            guard let o = try? JSONDecoder().decode(Payload.PortsOutput.self, from: data) else { return [] }
+            return o.rows.map { r in [id, run.target, "\(r.port)", r.service ?? "", r.outcome, CSVNum.of(r.rttMs)] }
+        }])
+}

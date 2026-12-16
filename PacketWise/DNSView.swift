@@ -494,3 +494,47 @@ struct AllResultCard: View {
         Text(text).font(.system(.footnote, design: .monospaced)).textSelection(.enabled)
     }
 }
+
+// MARK: - Saved runs
+
+extension SavedRunKind {
+    static let dns = SavedRunKind(
+        kind: .dns, tool: .dns,
+        summary: { run, data in
+            let d = JSONDecoder()
+            guard let o = try? d.decode(Payload.DNSOutput.self, from: data) else { return nil }
+            let type = (try? d.decode(Payload.DNSParams.self, from: run.parametersJSON))?.type ?? ""
+            return [type, o.servers.first?.rcode].compactMap { $0 }.joined(separator: " · ")
+        },
+        detail: { _, data in
+            guard let o = try? JSONDecoder().decode(Payload.DNSOutput.self, from: data) else { return nil }
+            return AnyView(ForEach(o.servers, id: \.server) { s in
+                Section {
+                    if let e = s.error { Text(e).font(.caption).foregroundStyle(.orange) }
+                    ForEach(Array(s.records.enumerated()), id: \.offset) { _, r in
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text("\(r.type)  TTL \(r.ttl)  \(r.name)").font(.caption2.monospaced()).foregroundStyle(.secondary)
+                            Text(r.data).font(.caption.monospaced()).textSelection(.enabled)
+                        }
+                    }
+                } header: {
+                    Text(([s.server, s.rcode] + s.flags.map { Optional($0) }).compactMap { $0 }.joined(separator: " · "))
+                }
+            })
+        },
+        tables: [CSVTable(name: "dns_records", columns: ExportColumns.dnsRecords) { id, run, data in
+            let d = JSONDecoder()
+            guard let o = try? d.decode(Payload.DNSOutput.self, from: data) else { return [] }
+            let p = try? d.decode(Payload.DNSParams.self, from: run.parametersJSON)
+            var rows: [[String]] = []
+            for s in o.servers {
+                if s.records.isEmpty {
+                    rows.append([id, p?.name ?? run.target, p?.type ?? "", s.server, s.rcode ?? "", "", "", "", "", s.error ?? ""])
+                }
+                for r in s.records {
+                    rows.append([id, p?.name ?? run.target, p?.type ?? "", s.server, s.rcode ?? "", r.name, r.type, "\(r.ttl)", r.data, s.error ?? ""])
+                }
+            }
+            return rows
+        }])
+}

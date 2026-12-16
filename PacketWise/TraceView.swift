@@ -318,3 +318,40 @@ struct TraceView: View {
         }
     }
 }
+
+// MARK: - Saved runs
+
+extension SavedRunKind {
+    static let trace = SavedRunKind(
+        kind: .trace, tool: .trace,
+        summary: { run, data in
+            let d = JSONDecoder()
+            guard let o = try? d.decode(Payload.TraceOutput.self, from: data) else { return nil }
+            let reached = o.hops.last?.probes.contains { $0.kind == "destination" } == true
+            let mode = (try? d.decode(Payload.TraceParams.self, from: run.parametersJSON))?.mode ?? ""
+            return "\(mode) · \(o.hops.count) hops" + (reached ? "" : " · not reached")
+        },
+        detail: { _, data in
+            guard let o = try? JSONDecoder().decode(Payload.TraceOutput.self, from: data) else { return nil }
+            return AnyView(Section("Hops") {
+                ForEach(o.hops, id: \.ttl) { h in
+                    let addrs = Array(NSOrderedSet(array: h.probes.compactMap(\.address))) as? [String] ?? []
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text("\(h.ttl)  " + (addrs.isEmpty ? "* * *" : addrs.joined(separator: ", "))).font(.caption.monospaced())
+                        let names = addrs.compactMap { o.names[$0] }
+                        Text((names + [h.probes.map { $0.rttMs.map { String(format: "%.0f", $0) } ?? "*" }.joined(separator: " ") + " ms"]).joined(separator: " · "))
+                            .font(.caption2).foregroundStyle(.secondary)
+                    }
+                }
+            })
+        },
+        tables: [CSVTable(name: "trace_hops", columns: ExportColumns.traceHops) { id, run, data in
+            guard let o = try? JSONDecoder().decode(Payload.TraceOutput.self, from: data) else { return [] }
+            return o.hops.flatMap { h in
+                h.probes.enumerated().map { i, p in
+                    [id, run.target, "\(h.ttl)", "\(i + 1)", p.kind, p.address ?? "", CSVNum.of(p.rttMs, "%.3f"),
+                     p.address.flatMap { o.names[$0] } ?? "", p.address.flatMap { o.origins?[$0] } ?? ""]
+                }
+            }
+        }])
+}

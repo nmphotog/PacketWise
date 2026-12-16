@@ -145,3 +145,27 @@ struct TimeResultView: View {
         switch v { case .inStep: .green; case .off: .orange; case .badlyOff: .red; case .noAnswer: .secondary }
     }
 }
+
+// MARK: - Saved runs
+
+extension SavedRunKind {
+    static let time = SavedRunKind(
+        kind: .time, tool: .time,
+        summary: { _, data in
+            guard let r = try? JSONDecoder().decode(TimeReport.self, from: data) else { return nil }
+            let worst = r.checks.compactMap(\.offsetMs).max { abs($0) < abs($1) }
+            return worst.map { "worst " + TimeResultView.offset($0).replacingOccurrences(of: " this phone", with: "") }
+                ?? "no answer"
+        },
+        detail: { _, data in
+            (try? JSONDecoder().decode(TimeReport.self, from: data)).map { TimeResultView(report: $0).runDetailSection() }
+        },
+        tables: [CSVTable(name: "time_checks", columns: ExportColumns.timeChecks) { id, _, data in
+            guard let r = try? JSONDecoder().decode(TimeReport.self, from: data) else { return [] }
+            return r.checks.map { c in
+                [id, c.server, c.address ?? "", CSVNum.of(c.offsetMs, "%.3f"), CSVNum.of(c.delayMs, "%.3f"), CSVNum.of(c.stratum),
+                 c.reference ?? "", CSVNum.of(c.leap), CSVNum.of(c.rootDispersionMs, "%.3f"), c.verdict.rawValue,
+                 c.error ?? c.kiss.map { "KoD \($0)" } ?? ""]
+            }
+        }])
+}

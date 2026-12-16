@@ -331,3 +331,25 @@ struct HTTPResultView: View {
         .card()
     }
 }
+
+// MARK: - Saved runs
+
+extension SavedRunKind {
+    static let http = SavedRunKind(
+        kind: .http, tool: .http,
+        summary: { _, data in
+            guard let r = try? JSONDecoder().decode(HTTPReport.self, from: data) else { return nil }
+            guard let s = r.status else { return r.error }
+            return ["\(s) \(r.reason ?? "")", r.timing.map { String(format: "%.0f ms", $0.totalMs) },
+                    r.tls?.errorsIgnored == true ? "insecure" : nil].compactMap { $0 }.joined(separator: " · ")
+        },
+        detail: { _, data in
+            (try? JSONDecoder().decode(HTTPReport.self, from: data)).map { HTTPResultView(report: $0).runDetailSection() }
+        },
+        tables: [CSVTable(name: "http", columns: ExportColumns.http) { id, _, data in
+            guard let r = try? JSONDecoder().decode(HTTPReport.self, from: data) else { return [] }
+            return [[id, r.method, r.url, r.finalURL ?? "", CSVNum.of(r.status), r.reason ?? "", r.protocolName ?? "", r.remoteAddress ?? "",
+                     CSVNum.of(r.timing?.totalMs), "\(r.bodyBytes)", r.bodySHA256 ?? "", r.tls?.version ?? "",
+                     r.tls.map { $0.trusted ? "yes" : "no" } ?? "", r.tls?.errorsIgnored == true ? "yes" : "", r.error ?? ""]]
+        }])
+}

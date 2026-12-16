@@ -320,3 +320,34 @@ struct TLSResultView: View {
         .card()
     }
 }
+
+// MARK: - Saved runs
+
+extension SavedRunKind {
+    static let tls = SavedRunKind(
+        kind: .tls, tool: .tls,
+        summary: { run, data in
+            guard let r = try? JSONDecoder().decode(TLSReport.self, from: data) else { return nil }
+            guard let v = r.version else { return r.chain.isEmpty ? r.error : "handshake failed" }
+            var parts = [v, r.trusted ? "trusted" : "not trusted"]
+            if let leaf = r.chain.first?.summary {
+                let days = Int((TimeInterval(leaf.notAfter) - run.startedAt.timeIntervalSince1970) / 86_400)
+                parts.append(days < 0 ? "expired" : "expires in \(days) days")
+            }
+            return parts.joined(separator: " · ")
+        },
+        detail: { _, data in
+            (try? JSONDecoder().decode(TLSReport.self, from: data)).map { TLSResultView(report: $0).runDetailSection() }
+        },
+        tables: [CSVTable(name: "tls_certificates", columns: ExportColumns.tlsCertificates) { id, _, data in
+            guard let r = try? JSONDecoder().decode(TLSReport.self, from: data) else { return [] }
+            return r.chain.enumerated().map { i, c in
+                let s = c.summary
+                return [id, r.host, "\(r.port)", r.version ?? "", r.cipher ?? "", r.trusted ? "yes" : "no", "\(i)",
+                        s?.subject ?? "", s?.issuer ?? "",
+                        s.map { Exporter.iso(Date(timeIntervalSince1970: TimeInterval($0.notBefore))) } ?? "",
+                        s.map { Exporter.iso(Date(timeIntervalSince1970: TimeInterval($0.notAfter))) } ?? "",
+                        s?.publicKey ?? "", s?.signatureAlgorithm ?? "", c.sha256, s?.subjectAltNames.joined(separator: " ") ?? ""]
+            }
+        }])
+}

@@ -173,3 +173,20 @@ struct WakeView: View {
     }
 
 }
+
+// MARK: - Saved runs
+
+extension SavedRunKind {
+    static let wake = SavedRunKind(
+        kind: .wake, tool: .wake,
+        summary: { _, data in
+            guard let o = try? JSONDecoder().decode(Payload.WakeOutput.self, from: data) else { return nil }
+            return o.error == nil ? "\(o.sent) magic packet\(o.sent == 1 ? "" : "s") sent" : nil
+        },
+        tables: [CSVTable(name: "wake", columns: ExportColumns.wake) { id, run, data in
+            let d = JSONDecoder()
+            guard let o = try? d.decode(Payload.WakeOutput.self, from: data),
+                  let p = try? d.decode(Payload.WakeParams.self, from: run.parametersJSON) else { return [] }
+            return [[id, p.mac, p.destination, "\(p.port)", "\(o.sent)", o.interface ?? "", o.error ?? ""]]
+        }])
+}

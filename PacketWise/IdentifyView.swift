@@ -251,3 +251,23 @@ struct IdentifyResultView: View {
         .card()
     }
 }
+
+// MARK: - Saved runs
+
+extension SavedRunKind {
+    static let identify = SavedRunKind(
+        kind: .identify, tool: .identify,
+        summary: { _, data in
+            guard let r = try? JSONDecoder().decode(IdentifyReport.self, from: data) else { return nil }
+            return r.verdict.confidence == .none ? "no clear answer" : "\(r.verdict.label) · \(r.verdict.confidence.rawValue.lowercased())"
+        },
+        detail: { _, data in
+            (try? JSONDecoder().decode(IdentifyReport.self, from: data)).map { IdentifyResultView(report: $0).runDetailSection() }
+        },
+        tables: [CSVTable(name: "identify", columns: ExportColumns.identify) { id, _, data in
+            guard let r = try? JSONDecoder().decode(IdentifyReport.self, from: data) else { return [] }
+            return [[id, r.target, r.address, r.verdict.label, r.verdict.confidence.rawValue, "\(r.verdict.agreeing)",
+                     "\(r.verdict.disagreeing)", CSVNum.of(r.ttl), r.ports.filter { $0.state == "open" }.map { "\($0.port)" }.joined(separator: " "),
+                     r.reverseDNS ?? "", r.netbios ?? ""]]
+        }])
+}

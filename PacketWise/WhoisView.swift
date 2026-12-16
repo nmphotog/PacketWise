@@ -260,3 +260,35 @@ struct RawReplyView: View {
         .toolbar { ShareLink(item: text) }
     }
 }
+
+// MARK: - Saved runs
+
+/// Whois output is a `RegistrationRecord`, saved with ISO 8601 dates.
+func whoisRecord(_ data: Data) -> RegistrationRecord? {
+    let d = JSONDecoder()
+    d.dateDecodingStrategy = .iso8601
+    return try? d.decode(RegistrationRecord.self, from: data)
+}
+
+extension SavedRunKind {
+    static let whois = SavedRunKind(
+        kind: .whois, tool: .whois,
+        summary: { run, data in
+            guard let r = whoisRecord(data) else { return nil }
+            switch r.kind {
+            case "Domain":
+                guard let e = r.expires else { return r.registrar ?? r.source.protocolName }
+                let days = Int(e.timeIntervalSince(run.startedAt) / 86_400)
+                return days < 0 ? "expired" : "expires in \(days) days"
+            case "AS number": return r.name ?? r.query
+            default: return [r.origin.map { "AS\($0.asn)" }, r.registry ?? r.organization].compactMap { $0 }.joined(separator: " · ")
+            }
+        },
+        detail: { _, data in whoisRecord(data).map { WhoisResultView(record: $0).runDetailSection() } },
+        tables: [CSVTable(name: "whois", columns: ExportColumns.whois) { id, _, data in
+            guard let r = whoisRecord(data) else { return [] }
+            return [[id, r.query, r.kind, r.name ?? "", r.registrar ?? "", r.organization ?? "", r.registry ?? "",
+                     r.country ?? "", Exporter.iso(r.created), Exporter.iso(r.expires), r.origin.map { "AS\($0.asn)" } ?? "",
+                     r.source.protocolName + " " + r.source.server]]
+        }])
+}

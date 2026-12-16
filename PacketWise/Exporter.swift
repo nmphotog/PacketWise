@@ -179,101 +179,21 @@ enum Exporter {
 @MainActor
 struct CSVRows {
     private(set) var runs: [[String]] = []
-    private(set) var hosts: [[String]] = [], ping: [[String]] = [], trace: [[String]] = [], ports: [[String]] = []
-    private(set) var dns: [[String]] = [], identify: [[String]] = [], http: [[String]] = [], tls: [[String]] = []
-    private(set) var whois: [[String]] = [], time: [[String]] = [], wake: [[String]] = []
+    private var tables: [String: [[String]]] = [:]
 
+    /// The runs table, then each kind's tables in `SavedRunKind.all` order.
     var documents: [(String, [String], [[String]])] {
-        [("runs", ExportColumns.runs, runs), ("discover_hosts", ExportColumns.discoverHosts, hosts),
-         ("ping_replies", ExportColumns.pingReplies, ping), ("trace_hops", ExportColumns.traceHops, trace),
-         ("ports", ExportColumns.ports, ports), ("dns_records", ExportColumns.dnsRecords, dns),
-         ("identify", ExportColumns.identify, identify), ("http", ExportColumns.http, http),
-         ("tls_certificates", ExportColumns.tlsCertificates, tls), ("whois", ExportColumns.whois, whois),
-         ("time_checks", ExportColumns.timeChecks, time), ("wake", ExportColumns.wake, wake)]
+        [("runs", ExportColumns.runs, runs)]
+            + SavedRunKind.all.flatMap(\.tables).map { ($0.name, $0.columns, tables[$0.name] ?? []) }
     }
-
-    private func num(_ d: Double?, _ f: String = "%.1f") -> String { d.map { String(format: f, $0) } ?? "" }
-    private func num(_ i: (some BinaryInteger)?) -> String { i.map { "\($0)" } ?? "" }
 
     mutating func add(_ run: Run, integrity: RunIntegrity.Status) {
         let id = run.id.uuidString
         runs.append([id, run.toolRaw, run.target, Exporter.iso(run.startedAt), Exporter.iso(run.endedAt), run.statusRaw,
                      run.site?.name ?? "", RunSummary.line(run), "\(run.packetsSent)", "\(run.bytesSent)",
                      run.sha256 ?? "", Exporter.integrityText(integrity), run.notes])
-        guard let data = run.outputJSON else { return }
-        let d = JSONDecoder()
-        switch run.tool {
-        case .discovery:
-            guard let o = try? d.decode(Payload.DiscoverOutput.self, from: data) else { return }
-            for h in o.hosts {
-                hosts.append([id, h.address, h.name ?? "", h.bonjourName ?? "", h.netbiosName ?? "", h.workgroup ?? "", h.mac ?? "",
-                              h.services.joined(separator: " "), num(h.latencyMs), h.foundBy ?? "", num(h.ttl), h.thisDevice ? "yes" : ""])
-            }
-        case .ping:
-            guard let o = try? d.decode(Payload.PingOutput.self, from: data) else { return }
-            for r in o.replies {
-                ping.append([id, run.target, "\(r.seq)", num(r.rttMs, "%.3f"), num(r.ttl), num(r.ipID), r.from ?? "", r.problem ?? ""])
-            }
-        case .trace:
-            guard let o = try? d.decode(Payload.TraceOutput.self, from: data) else { return }
-            for h in o.hops {
-                for (i, p) in h.probes.enumerated() {
-                    trace.append([id, run.target, "\(h.ttl)", "\(i + 1)", p.kind, p.address ?? "", num(p.rttMs, "%.3f"),
-                                  p.address.flatMap { o.names[$0] } ?? "", p.address.flatMap { o.origins?[$0] } ?? ""])
-                }
-            }
-        case .ports:
-            guard let o = try? d.decode(Payload.PortsOutput.self, from: data) else { return }
-            for r in o.rows { ports.append([id, run.target, "\(r.port)", r.service ?? "", r.outcome, num(r.rttMs)]) }
-        case .dns:
-            guard let o = try? d.decode(Payload.DNSOutput.self, from: data) else { return }
-            let p = try? d.decode(Payload.DNSParams.self, from: run.parametersJSON)
-            for s in o.servers {
-                if s.records.isEmpty {
-                    dns.append([id, p?.name ?? run.target, p?.type ?? "", s.server, s.rcode ?? "", "", "", "", "", s.error ?? ""])
-                }
-                for r in s.records {
-                    dns.append([id, p?.name ?? run.target, p?.type ?? "", s.server, s.rcode ?? "", r.name, r.type, "\(r.ttl)", r.data, s.error ?? ""])
-                }
-            }
-        case .identify:
-            guard let r = try? d.decode(IdentifyReport.self, from: data) else { return }
-            identify.append([id, r.target, r.address, r.verdict.label, r.verdict.confidence.rawValue, "\(r.verdict.agreeing)",
-                             "\(r.verdict.disagreeing)", num(r.ttl), r.ports.filter { $0.state == "open" }.map { "\($0.port)" }.joined(separator: " "),
-                             r.reverseDNS ?? "", r.netbios ?? ""])
-        case .http:
-            guard let r = try? d.decode(HTTPReport.self, from: data) else { return }
-            http.append([id, r.method, r.url, r.finalURL ?? "", num(r.status), r.reason ?? "", r.protocolName ?? "", r.remoteAddress ?? "",
-                         num(r.timing?.totalMs), "\(r.bodyBytes)", r.bodySHA256 ?? "", r.tls?.version ?? "",
-                         r.tls.map { $0.trusted ? "yes" : "no" } ?? "", r.tls?.errorsIgnored == true ? "yes" : "", r.error ?? ""])
-        case .tls:
-            guard let r = try? d.decode(TLSReport.self, from: data) else { return }
-            for (i, c) in r.chain.enumerated() {
-                let s = c.summary
-                tls.append([id, r.host, "\(r.port)", r.version ?? "", r.cipher ?? "", r.trusted ? "yes" : "no", "\(i)",
-                            s?.subject ?? "", s?.issuer ?? "",
-                            s.map { Exporter.iso(Date(timeIntervalSince1970: TimeInterval($0.notBefore))) } ?? "",
-                            s.map { Exporter.iso(Date(timeIntervalSince1970: TimeInterval($0.notAfter))) } ?? "",
-                            s?.publicKey ?? "", s?.signatureAlgorithm ?? "", c.sha256, s?.subjectAltNames.joined(separator: " ") ?? ""])
-            }
-        case .whois:
-            guard let r = whoisRecord(data) else { return }
-            whois.append([id, r.query, r.kind, r.name ?? "", r.registrar ?? "", r.organization ?? "", r.registry ?? "",
-                          r.country ?? "", Exporter.iso(r.created), Exporter.iso(r.expires), r.origin.map { "AS\($0.asn)" } ?? "",
-                          r.source.protocolName + " " + r.source.server])
-        case .time:
-            guard let r = try? JSONDecoder().decode(TimeReport.self, from: data) else { return }
-            for c in r.checks {
-                time.append([id, c.server, c.address ?? "", num(c.offsetMs, "%.3f"), num(c.delayMs, "%.3f"), num(c.stratum),
-                             c.reference ?? "", num(c.leap), num(c.rootDispersionMs, "%.3f"), c.verdict.rawValue, c.error ?? c.kiss.map { "KoD \($0)" } ?? ""])
-            }
-        case .wake:
-            guard let o = try? JSONDecoder().decode(Payload.WakeOutput.self, from: data),
-                  let p = try? JSONDecoder().decode(Payload.WakeParams.self, from: run.parametersJSON) else { return }
-            wake.append([id, p.mac, p.destination, "\(p.port)", "\(o.sent)", o.interface ?? "", o.error ?? ""])
-        case .calculator, .unknown:
-            break
-        }
+        guard let data = run.outputJSON, let kind = SavedRunKind.of(run.tool) else { return }
+        for t in kind.tables { tables[t.name, default: []] += t.rows(id, run, data) }
     }
 }
 

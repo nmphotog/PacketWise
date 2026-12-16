@@ -2,6 +2,7 @@ import SwiftUI
 import UIKit
 import PacketCore
 import PacketNet
+import PacketStore
 
 /// The Discover tool: subnet sweep, list and map. Pushed from the Tools home.
 struct DiscoverView: View {
@@ -251,4 +252,41 @@ private struct NodeView: View {
             }
         }
     }
+}
+
+// MARK: - Saved runs
+
+extension SavedRunKind {
+    static let discovery = SavedRunKind(
+        kind: .discovery, tool: .discover,
+        summary: { _, data in
+            guard let o = try? JSONDecoder().decode(Payload.DiscoverOutput.self, from: data) else { return nil }
+            let n = o.hosts.count
+            return "\(n) host\(n == 1 ? "" : "s")"
+        },
+        detail: { _, data in
+            guard let o = try? JSONDecoder().decode(Payload.DiscoverOutput.self, from: data) else { return nil }
+            return AnyView(Section("Hosts") {
+                ForEach(o.hosts, id: \.address) { h in
+                    VStack(alignment: .leading, spacing: 1) {
+                        HStack {
+                            Text(h.address).font(.subheadline.monospaced())
+                            Text(h.bonjourName ?? h.netbiosName ?? h.name ?? (h.thisDevice ? "This device" : "Unknown"))
+                                .font(.subheadline).lineLimit(1)
+                            Spacer()
+                            if let l = h.latencyMs { Text(String(format: "%.0f ms", l)).font(.caption.monospaced()).foregroundStyle(.secondary) }
+                        }
+                        let extra = BonjourCatalog.labels(for: h.services).prefix(3) + [h.workgroup, h.mac, h.foundBy.map { "found by \($0)" }].compactMap { $0 }
+                        if !extra.isEmpty { Text(extra.joined(separator: " · ")).font(.caption).foregroundStyle(.secondary) }
+                    }
+                }
+            })
+        },
+        tables: [CSVTable(name: "discover_hosts", columns: ExportColumns.discoverHosts) { id, _, data in
+            guard let o = try? JSONDecoder().decode(Payload.DiscoverOutput.self, from: data) else { return [] }
+            return o.hosts.map { h in
+                [id, h.address, h.name ?? "", h.bonjourName ?? "", h.netbiosName ?? "", h.workgroup ?? "", h.mac ?? "",
+                 h.services.joined(separator: " "), CSVNum.of(h.latencyMs), h.foundBy ?? "", CSVNum.of(h.ttl), h.thisDevice ? "yes" : ""]
+            }
+        }])
 }

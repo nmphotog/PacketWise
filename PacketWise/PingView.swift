@@ -342,3 +342,32 @@ struct PingView: View {
     private func ms(_ v: Double?) -> String { v.map { String(format: "%.1f ms", $0) } ?? "—" }
 }
 
+// MARK: - Saved runs
+
+extension SavedRunKind {
+    static let ping = SavedRunKind(
+        kind: .ping, tool: .ping,
+        summary: { _, data in
+            guard let o = try? JSONDecoder().decode(Payload.PingOutput.self, from: data) else { return nil }
+            if let mtu = o.pathMTU { return "path MTU \(mtu)" + (o.mtuVerdict?.contains("black hole") == true ? " · black hole" : "") }
+            return "\(o.sent) sent · \(Int(o.lossPercent.rounded()))% loss" + (o.avgMs.map { String(format: " · avg %.1f ms", $0) } ?? "")
+        },
+        detail: { _, data in
+            guard let o = try? JSONDecoder().decode(Payload.PingOutput.self, from: data) else { return nil }
+            return AnyView(Section("Replies") {
+                LabeledContent("Min / avg / max", value: [o.minMs, o.avgMs, o.maxMs].map { $0.map { String(format: "%.1f", $0) } ?? "—" }.joined(separator: " / ") + " ms")
+                if let j = o.jitterMs { LabeledContent("Jitter", value: String(format: "%.1f ms", j)) }
+                ForEach(o.replies.prefix(200), id: \.seq) { r in
+                    Text("seq \(r.seq)  " + (r.rttMs.map { String(format: "%.1f ms", $0) } ?? (r.problem ?? "no reply"))
+                         + (r.ttl.map { "  ttl \($0)" } ?? ""))
+                        .font(.caption.monospaced())
+                }
+            })
+        },
+        tables: [CSVTable(name: "ping_replies", columns: ExportColumns.pingReplies) { id, run, data in
+            guard let o = try? JSONDecoder().decode(Payload.PingOutput.self, from: data) else { return [] }
+            return o.replies.map { r in
+                [id, run.target, "\(r.seq)", CSVNum.of(r.rttMs, "%.3f"), CSVNum.of(r.ttl), CSVNum.of(r.ipID), r.from ?? "", r.problem ?? ""]
+            }
+        }])
+}

@@ -62,7 +62,7 @@ struct HistoryTab: View {
     @State private var search = ""
     @State private var exportJob: ExportJob?
 
-    private static let filters: [ToolKind] = [.discovery, .ping, .trace, .ports, .dns, .http, .tls, .whois, .identify, .time, .wake]
+    private static let filters: [ToolKind] = SavedRunKind.all.filter(\.filterable).map(\.kind)
 
     private var shown: [Run] {
         let q = search.trimmingCharacters(in: .whitespaces)
