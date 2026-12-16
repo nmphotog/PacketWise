@@ -47,3 +47,24 @@ private func fakeServer(ahead: Double) -> (UInt16, Task<Void, Never>) {
     c.offsetMs = -4_800; #expect(c.verdict == .off)
     c.offsetMs = 400_000; #expect(c.verdict == .badlyOff)
 }
+
+@Test func wakeSendsThreeMagicPacketsToLoopback() async throws {
+    let fd = socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP)
+    defer { close(fd) }
+    var a = sockaddr_in()
+    a.sin_len = UInt8(MemoryLayout<sockaddr_in>.size); a.sin_family = sa_family_t(AF_INET)
+    a.sin_addr.s_addr = inet_addr("127.0.0.1")
+    _ = withUnsafePointer(to: &a) { $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { bind(fd, $0, socklen_t(MemoryLayout<sockaddr_in>.size)) } }
+    var len = socklen_t(MemoryLayout<sockaddr_in>.size)
+    _ = withUnsafeMutablePointer(to: &a) { $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { getsockname(fd, $0, &len) } }
+    let mac: [UInt8] = [0x3C, 0x52, 0x82, 0x1A, 0x9F, 0x04]
+    let run = UUID()
+    let sent = try await WakeSender.send(mac: mac, to: "127.0.0.1", port: UInt16(bigEndian: a.sin_port), interface: nil, run: run)
+    #expect(sent == 3)
+    var buf = [UInt8](repeating: 0, count: 200)
+    for _ in 0..<3 {
+        let n = recv(fd, &buf, buf.count, MSG_DONTWAIT)
+        #expect(n == 102 && Array(buf.prefix(102)) == WakeOnLAN.magicPacket(mac))
+    }
+    #expect(await Courier.shared.takeLog(for: run).count == 3)
+}

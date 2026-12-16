@@ -21,7 +21,7 @@ struct RootView: View {
 // MARK: - Tools
 
 enum ToolID: String, CaseIterable, Identifiable, Hashable {
-    case discover, ping, trace, ports, dns, identify, http, tls, whois, time, subnet
+    case discover, ping, trace, ports, dns, identify, wake, http, tls, whois, time, subnet
     var id: Self { self }
 
     var title: String {
@@ -36,6 +36,7 @@ enum ToolID: String, CaseIterable, Identifiable, Hashable {
         case .tls: "TLS"
         case .whois: "Whois"
         case .time: "Time"
+        case .wake: "Wake"
         case .subnet: "Subnet"
         }
     }
@@ -52,6 +53,7 @@ enum ToolID: String, CaseIterable, Identifiable, Hashable {
         case .tls: "lock.shield"
         case .whois: "doc.text.magnifyingglass"
         case .time: "clock"
+        case .wake: "power"
         case .subnet: "number"
         }
     }
@@ -60,9 +62,9 @@ enum ToolID: String, CaseIterable, Identifiable, Hashable {
     var caption: String? { self == .http ? "curl-style requests" : nil }
 
     /// Built and usable today; the rest show a "coming" screen.
-    var isAvailable: Bool { [.discover, .ping, .trace, .ports, .dns, .identify, .http, .tls, .whois, .time, .subnet].contains(self) }
+    var isAvailable: Bool { [.discover, .ping, .trace, .ports, .dns, .identify, .http, .tls, .whois, .time, .wake, .subnet].contains(self) }
 
-    static let diagnose: [ToolID] = [.discover, .ping, .trace, .ports, .dns, .identify]
+    static let diagnose: [ToolID] = [.discover, .ping, .trace, .ports, .dns, .identify, .wake]
     /// Tools send packets; offline maths lives in the Calcs tab (owner, 2026-12-15), so Subnet has no tile here.
     static let inspect: [ToolID] = [.http, .tls, .whois, .time]
 }
@@ -105,6 +107,7 @@ struct ToolsHome: View {
                 case .http: HTTPView()
                 case .tls: TLSView()
                 case .time: TimeView(gateway: snapshot.gateways.first)
+                case .wake: WakeView()
                 case .ports: PortsView(defaultTarget: snapshot.gateways.first ?? "")
                 }
             }

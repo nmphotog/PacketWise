@@ -19,7 +19,7 @@ extension ToolKind {
         case .identify: .identify
         case .http: .http
         case .time: .time
-        case .wake: nil
+        case .wake: .wake
         case .calculator: .subnet
         case .unknown: nil
         }
@@ -101,6 +101,9 @@ enum RunSummary {
             case "AS number": return r.name ?? r.query
             default: return [r.origin.map { "AS\($0.asn)" }, r.registry ?? r.organization].compactMap { $0 }.joined(separator: " · ")
             }
+        case .wake:
+            guard let o = try? d.decode(Payload.WakeOutput.self, from: data) else { return nil }
+            return o.error == nil ? "\(o.sent) magic packet\(o.sent == 1 ? "" : "s") sent" : nil
         case .time:
             guard let r = try? d.decode(TimeReport.self, from: data) else { return nil }
             let worst = r.checks.compactMap(\.offsetMs).max { abs($0) < abs($1) }
@@ -168,7 +171,7 @@ struct HistoryTab: View {
     @State private var search = ""
     @State private var exportJob: ExportJob?
 
-    private static let filters: [ToolKind] = [.discovery, .ping, .trace, .ports, .dns, .http, .tls, .whois, .identify, .time]
+    private static let filters: [ToolKind] = [.discovery, .ping, .trace, .ports, .dns, .http, .tls, .whois, .identify, .time, .wake]
 
     private var shown: [Run] {
         let q = search.trimmingCharacters(in: .whitespaces)

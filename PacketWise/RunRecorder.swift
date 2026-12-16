@@ -140,6 +140,7 @@ enum Payload {
     struct WhoisParams: Codable { var query: String; var kind: String }
     struct TimeParams: Codable { var servers: [String] }
     struct WakeParams: Codable { var mac: String; var destination: String; var port: UInt16; var packets: Int }
+    struct WakeOutput: Codable { var sent: Int; var interface: String?; var error: String? }
     struct IdentifyParams: Codable { var target: String; var ports: [UInt16] }
     /// The client certificate is recorded by its subject only.
     struct TLSParams: Codable { var host: String; var port: UInt16; var serverName: String?; var clientCertificate: String? }
