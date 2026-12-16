@@ -83,8 +83,15 @@ The order from here. Each phase finishes before the next starts.
 - **Handoff report:** PDF/JSON with SHA-256 manifest
 - **Commissioning runbooks:** ordered pass/fail checks (link, DHCP, gateway, DNS, internet, required ports)
 
+- [x] **Small adds** (owner, 2026-12-16):
+  - **Wake**: Wake-on-LAN magic packets (3 × 102 bytes, UDP 9 or 7) to the subnet broadcast, 255.255.255.255 or a host IP, bound to Wi-Fi/Ethernet. No SecureOn password: a password would be a secret, and secrets come in only as .p12. No reply exists, so the app says "sent", never "woke".
+  - **Time**: plain NTP v4 (UDP 123), one query per chosen server (gateway, time.apple.com, pool.ntp.org, or typed). Reads clocks, never sets one. Reply must come from the server's address and port and echo our transmit timestamp. Kiss-o'-Death shown as a refusal.
+  - **Path MTU** (in Ping): DF on, largest size first, then halving; two tries before a size counts as vanished. Too-big probes that vanish with no "fragmentation needed" are named a black hole (the owner's 900-byte site-to-site case).
+  - **DNS TXT hint**: when a name's TXT answer is SPF alone, offers `_dmarc`, `_acme-challenge`, `default._domainkey` and `_github-pages-challenge-<owner>`.
+  - Hosts for the Privacy page: Time contacts only the servers the user picks; time.apple.com and pool.ntp.org are offered as chips, never asked unless tapped.
+
 ### Phase 3 — Entitlement or setup dependent
-- SSDP/UPnP discovery and Wake-on-LAN (multicast entitlement)
+- SSDP/UPnP discovery (multicast entitlement). Wake-on-LAN shipped 2026-12-16: unicast works now; subnet and all-ones broadcast wait on the same entitlement
 - SNMP sysName/sysDescr
 - iperf3 client
 
