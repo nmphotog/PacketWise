@@ -118,21 +118,12 @@ final class ICMPSocket: @unchecked Sendable {
         func fail(_ why: String, from: String? = nil) -> PingReply {
             PingReply(sequence: sequence, rttMs: nil, ttl: nil, from: from, problem: why)
         }
-        var addr = sockaddr_in()
-        addr.sin_len = UInt8(MemoryLayout<sockaddr_in>.size)
-        addr.sin_family = sa_family_t(AF_INET)
-        guard inet_pton(AF_INET, address, &addr.sin_addr) == 1 else { return fail("bad address") }
+        guard let to = SocketAddress(address, port: 0), to.family == AF_INET else { return fail("bad address") }
 
         let packet = ICMPCodec.makeEchoRequest(identifier: identifier, sequence: seq, payloadSize: payloadSize)
         let clock = ContinuousClock()
         let start = clock.now
-        let sent = packet.withUnsafeBytes { buf in
-            withUnsafePointer(to: &addr) { p in
-                p.withMemoryRebound(to: sockaddr.self, capacity: 1) {
-                    sendto(fd, buf.baseAddress, buf.count, 0, $0, socklen_t(MemoryLayout<sockaddr_in>.size))
-                }
-            }
-        }
+        let sent = to.send(fd, packet)
         if sent < 0 { return fail(String(cString: strerror(errno))) }
 
         let deadline = start + timeout

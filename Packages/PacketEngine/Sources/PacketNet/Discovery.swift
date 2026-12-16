@@ -123,16 +123,8 @@ public enum ReverseDNS {
     }
 
     private static func lookup(_ ip: UInt32) -> String? {
-        var sin = sockaddr_in()
-        sin.sin_len = UInt8(MemoryLayout<sockaddr_in>.size)
-        sin.sin_family = sa_family_t(AF_INET)
-        sin.sin_addr.s_addr = ip.bigEndian
         var buf = [CChar](repeating: 0, count: Int(NI_MAXHOST))
-        let rc = withUnsafePointer(to: &sin) {
-            $0.withMemoryRebound(to: sockaddr.self, capacity: 1) {
-                getnameinfo($0, socklen_t(MemoryLayout<sockaddr_in>.size), &buf, socklen_t(buf.count), nil, 0, NI_NAMEREQD)
-            }
-        }
+        let rc = SocketAddress(ipv4: ip).withSockaddr { getnameinfo($0, $1, &buf, socklen_t(buf.count), nil, 0, NI_NAMEREQD) }
         guard rc == 0 else { return nil }
         let name = String(decoding: buf.prefix { $0 != 0 }.map { UInt8(bitPattern: $0) }, as: UTF8.self)
         return UntrustedText.display(name.hasSuffix(".") ? String(name.dropLast()) : name)

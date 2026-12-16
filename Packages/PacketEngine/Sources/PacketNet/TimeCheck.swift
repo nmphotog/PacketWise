@@ -90,21 +90,11 @@ public enum TimeClient {
         let fd = socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP)
         guard fd >= 0 else { throw TimeClientError.socket(String(cString: strerror(errno))) }
         defer { close(fd) }
-        var addr = sockaddr_in()
-        addr.sin_len = UInt8(MemoryLayout<sockaddr_in>.size)
-        addr.sin_family = sa_family_t(AF_INET)
-        addr.sin_port = port.bigEndian
-        guard inet_pton(AF_INET, address, &addr.sin_addr) == 1 else { throw TimeClientError.bad("bad address") }
+        guard let to = SocketAddress(address, port: port), to.family == AF_INET else { throw TimeClientError.bad("bad address") }
 
         let t1 = now()
         let packet = NTP.request(transmit: t1)
-        let sent = packet.withUnsafeBytes { buf in
-            withUnsafePointer(to: &addr) { p in
-                p.withMemoryRebound(to: sockaddr.self, capacity: 1) {
-                    sendto(fd, buf.baseAddress, buf.count, 0, $0, socklen_t(MemoryLayout<sockaddr_in>.size))
-                }
-            }
-        }
+        let sent = to.send(fd, packet)
         guard sent == packet.count else { throw TimeClientError.socket(String(cString: strerror(errno))) }
 
         let deadline = t1 + 3
@@ -119,7 +109,7 @@ public enum TimeClient {
             }
             let t4 = now()
             // Only the server we asked, from port 123, answering our own timestamp.
-            guard n > 0, from.sin_addr.s_addr == addr.sin_addr.s_addr, from.sin_port == addr.sin_port else { continue }
+            guard n > 0, to.isSource(from) else { continue }
             do {
                 return (try NTP.parse(Array(buf.prefix(n)), sentAt: t1), t4)
             } catch NTP.ParseError.notOurs {

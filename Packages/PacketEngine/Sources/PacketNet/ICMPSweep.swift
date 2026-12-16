@@ -78,18 +78,8 @@ final class SweepBook: @unchecked Sendable {
 extension ICMPSocket {
     /// Fire-and-forget echo for the sweep; the listener collects answers.
     func sendEcho(sequence: UInt16, to address: String, payloadSize: Int) {
-        var addr = sockaddr_in()
-        addr.sin_len = UInt8(MemoryLayout<sockaddr_in>.size)
-        addr.sin_family = sa_family_t(AF_INET)
-        guard inet_pton(AF_INET, address, &addr.sin_addr) == 1 else { return }
-        let packet = ICMPCodec.makeEchoRequest(identifier: identifier, sequence: sequence, payloadSize: payloadSize)
-        _ = packet.withUnsafeBytes { buf in
-            withUnsafePointer(to: &addr) { p in
-                p.withMemoryRebound(to: sockaddr.self, capacity: 1) {
-                    sendto(fd, buf.baseAddress, buf.count, 0, $0, socklen_t(MemoryLayout<sockaddr_in>.size))
-                }
-            }
-        }
+        guard let to = SocketAddress(address, port: 0), to.family == AF_INET else { return }
+        _ = to.send(fd, ICMPCodec.makeEchoRequest(identifier: identifier, sequence: sequence, payloadSize: payloadSize))
     }
 
     /// Reads answers in 100 ms slices until `stop()` says so.

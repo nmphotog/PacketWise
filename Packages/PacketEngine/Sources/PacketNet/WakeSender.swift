@@ -25,26 +25,16 @@ public enum WakeSender {
         setsockopt(fd, SOL_SOCKET, SO_BROADCAST, &on, socklen_t(MemoryLayout<Int32>.size))
         if let interface { ICMPSocket.bind(fd, to: interface) }   // never out over cellular
 
-        var addr = sockaddr_in()
-        addr.sin_len = UInt8(MemoryLayout<sockaddr_in>.size)
-        addr.sin_family = sa_family_t(AF_INET)
-        addr.sin_port = port.bigEndian
-        guard inet_pton(AF_INET, address, &addr.sin_addr) == 1 else { throw WakeError.send("not an IPv4 address: \(address)") }
-        let target = addr
+        guard let target = SocketAddress(address, port: port), target.family == AF_INET else {
+            throw WakeError.send("not an IPv4 address: \(address)")
+        }
 
         var sent = 0
         for i in 0..<count {
             if i > 0 { try await Task.sleep(for: .milliseconds(250)) }
             let n = try await Courier.shared.send(
                 ActivityEntry(proto: .udp, destination: address, port: port, bytes: packet.count, note: "Wake-on-LAN"), run: run) {
-                var a = target
-                return packet.withUnsafeBytes { buf in
-                    withUnsafePointer(to: &a) { p in
-                        p.withMemoryRebound(to: sockaddr.self, capacity: 1) {
-                            sendto(fd, buf.baseAddress, buf.count, 0, $0, socklen_t(MemoryLayout<sockaddr_in>.size))
-                        }
-                    }
-                }
+                target.send(fd, packet)
             }
             if n != packet.count { throw WakeError.send(String(cString: strerror(errno))) }
             sent += 1

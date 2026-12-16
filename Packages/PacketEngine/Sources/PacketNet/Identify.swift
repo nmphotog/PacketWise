@@ -66,12 +66,7 @@ public enum BannerGrab {
         var one: Int32 = 1
         setsockopt(fd, SOL_SOCKET, SO_NOSIGPIPE, &one, socklen_t(MemoryLayout<Int32>.size))
         _ = fcntl(fd, F_SETFL, fcntl(fd, F_GETFL) | O_NONBLOCK)
-        var sin = sockaddr_in()
-        sin.sin_len = UInt8(MemoryLayout<sockaddr_in>.size)
-        sin.sin_family = sa_family_t(AF_INET)
-        sin.sin_port = port.bigEndian
-        sin.sin_addr.s_addr = addr.bigEndian
-        let rc = withUnsafePointer(to: &sin) { $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { connect(fd, $0, socklen_t(MemoryLayout<sockaddr_in>.size)) } }
+        let rc = SocketAddress(ipv4: addr, port: port).connect(fd)
         if rc != 0 && errno != EINPROGRESS { return BannerOutcome(port, errno == ECONNREFUSED ? "closed" : "filtered", nil) }
         guard poll1(fd, POLLOUT, deadline) else { return BannerOutcome(port, "filtered", nil) }
         var soErr: Int32 = 0
