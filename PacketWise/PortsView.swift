@@ -67,9 +67,9 @@ final class PortsModel {
         let seconds = timeoutSeconds
         task = Task {
             var mine = ports.map { Row(port: $0) }
-            // Resolve once: every port goes to the same IPv4 address, the one the reject watcher listens for.
-            let address: String
-            do { address = try await HostLookup.ipv4(host) } catch {
+            // Resolve once: every port goes to the same address, the one the reject watcher listens for.
+            let resolved: ResolvedHost
+            do { resolved = try await HostLookup.any(host) } catch {
                 if current == run && !Task.isCancelled {
                     errorText = error.localizedDescription
                     rows = []
@@ -77,8 +77,10 @@ final class PortsModel {
                 }
                 return
             }
+            let address = resolved.address
             if current == run { checkedAddress = address }
-            let watcher = await RejectWatcher.start(host: address)
+            // Spotting a firewall reject reads ICMPv4; over IPv6 a refused port reads as closed (for now).
+            let watcher = resolved.isIPv6 ? nil : await RejectWatcher.start(host: address)
             // One host, its ports in parallel under the Courier's limits.
             await withTaskGroup(of: PortOutcome.self) { group in
                 for port in ports {

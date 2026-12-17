@@ -44,3 +44,9 @@ import Testing
     #expect(SocketAddress("fe80::1%nosuchif9", port: 0) == nil)
     #expect(SocketAddress("[::1]", port: 123)?.family == AF_INET6)
 }
+
+@Test func tcpConnectReachesIPv6Loopback() async throws {
+    // Nothing listens on ::1 port 9 here: an immediate refusal proves the IPv6 connect itself went out.
+    let r = await TCPProbe.connect(host: "::1", port: 9, timeout: .seconds(2))
+    #expect(r.outcome == .closed)
+}
