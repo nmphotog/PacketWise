@@ -14,7 +14,7 @@ struct DiscoverView: View {
     @AppStorage("discover.udp") private var useUDP = false
 
     enum Mode: String, CaseIterable, Identifiable {
-        case list = "List", map = "Map"
+        case list = "List", subnet = "Subnet", map = "Map"
         var id: Self { self }
     }
 
@@ -36,7 +36,7 @@ struct DiscoverView: View {
                     ForEach(Mode.allCases) { Text($0.rawValue).tag($0) }
                 }
                 .pickerStyle(.segmented)
-                .frame(width: 160)
+                .frame(width: 240)
             }
             ToolbarItem(placement: .primaryAction) {
                 Button { model.toggle() } label: {
@@ -143,6 +143,8 @@ struct DiscoverView: View {
             }
         } else if mode == .list {
             hostList
+        } else if mode == .subnet {
+            SubnetGridView(hosts: model.hosts, interface: model.interface)
         } else {
             NetworkMapView(hosts: model.hosts)
         }
@@ -290,4 +292,113 @@ extension SavedRunKind {
                  h.services.joined(separator: " "), CSVNum.of(h.latencyMs), h.foundBy ?? "", CSVNum.of(h.ttl), h.thisDevice ? "yes" : ""]
             }
         }])
+}
+
+// MARK: - Subnet map: every address of the scanned /24s, filled where something answered
+
+struct SubnetGridView: View {
+    let hosts: [DiscoveredHost]
+    let interface: NetworkInterface?
+    @State private var gateway: UInt32?
+    @State private var selected: UInt32?
+
+    private var used: Set<UInt32> { Set(hosts.map(\.address)) }
+
+    var body: some View {
+        if let i = interface {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 12) {
+                    ForEach(SubnetMap.blocks(i), id: \.self) { block(i, $0) }
+                    if let a = selected, let h = hosts.first(where: { $0.address == a }) { detail(h) }
+                    legend
+                }
+                .padding(16)
+            }
+            .background(Color(.systemGroupedBackground))
+            .task { gateway = await NetworkSnapshot.current().gateways.first.flatMap(IPv4Address.parse) }
+        } else {
+            ContentUnavailableView("No subnet", systemImage: "square.grid.4x3.fill",
+                                   description: Text("Join Wi-Fi or plug in Ethernet, then scan."))
+        }
+    }
+
+    private func block(_ i: NetworkInterface, _ base: UInt32) -> some View {
+        let cells = (0..<256).map { SubnetMap.cell(base + UInt32($0), in: i, used: used, gateway: gateway) }
+        let inUse = cells.filter { $0 == .used || $0 == .gateway || $0 == .me }.count
+        let free = cells.filter { $0 == .free }.count
+        let run = SubnetMap.longestFreeRun(block: base, in: i, used: used, gateway: gateway)
+        return VStack(alignment: .leading, spacing: 8) {
+            HStack(alignment: .firstTextBaseline) {
+                Text(verbatim: IPv4.string(base) + "/24").font(.subheadline.monospaced().weight(.semibold))
+                Spacer()
+                Text("\(inUse) in use · \(free) free").font(.caption).foregroundStyle(.secondary)
+            }
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 2), count: 16), spacing: 2) {
+                ForEach(0..<256, id: \.self) { n in
+                    let a = base + UInt32(n)
+                    cellView(cells[n], selected: selected == a)
+                        .onTapGesture { if used.contains(a) || a == i.address { selected = a } }
+                }
+            }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("\(IPv4.string(base)) slash 24: \(inUse) in use, \(free) free. The List view names each host.")
+            if let (lo, hi) = run, hi > lo {
+                Text("Longest free run: \(IPv4.string(lo)) – \(IPv4.string(hi)) (\(hi - lo + 1) addresses)")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+        }
+        .card()
+    }
+
+    private func cellView(_ c: SubnetMap.Cell, selected: Bool) -> some View {
+        let fill: AnyShapeStyle = switch c {
+        case .me: AnyShapeStyle(.tint)
+        case .gateway: AnyShapeStyle(Color.green)
+        case .used: AnyShapeStyle(Color.blue.opacity(0.65))
+        case .free: AnyShapeStyle(Color(.tertiarySystemGroupedBackground))
+        case .reserved, .outside: AnyShapeStyle(Color.clear)
+        }
+        return RoundedRectangle(cornerRadius: 3)
+            .fill(fill)
+            .overlay(RoundedRectangle(cornerRadius: 3).strokeBorder(
+                c == .reserved ? AnyShapeStyle(Color.secondary.opacity(0.5)) : AnyShapeStyle(Color.clear),
+                style: StrokeStyle(lineWidth: 1, dash: [2, 2])))
+            .overlay(RoundedRectangle(cornerRadius: 3).strokeBorder(selected ? Color.primary : Color.clear, lineWidth: 2))
+            .aspectRatio(1, contentMode: .fit)
+    }
+
+    private func detail(_ h: DiscoveredHost) -> some View {
+        NavigationLink {
+            IdentifyView(target: h.ip, bonjourName: h.bonjourName, bonjourTypes: h.services)
+        } label: {
+            HStack(spacing: 10) {
+                Image(systemName: h.symbol).foregroundStyle(.tint)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(h.ip).font(.body.monospacedDigit())
+                    Text(h.displayName).font(.footnote).foregroundStyle(.secondary)
+                }
+                Spacer()
+                if let l = h.latency { Text(String(format: "%.0f ms", l)).font(.caption.monospaced()).foregroundStyle(.secondary) }
+                Image(systemName: "chevron.right").font(.caption).foregroundStyle(.tertiary)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .card(padding: 14)
+        }
+        .buttonStyle(.plain)
+    }
+
+    private var legend: some View {
+        HStack(spacing: 14) {
+            key(AnyShapeStyle(Color.green), "Gateway")
+            key(AnyShapeStyle(Color.blue.opacity(0.65)), "Answered")
+            key(AnyShapeStyle(.tint), "This phone")
+            key(AnyShapeStyle(Color(.tertiarySystemGroupedBackground)), "Free")
+        }
+        .font(.caption2).foregroundStyle(.secondary)
+        .accessibilityHidden(true)
+    }
+
+    private func key(_ fill: AnyShapeStyle, _ title: String) -> some View {
+        HStack(spacing: 5) { RoundedRectangle(cornerRadius: 2).fill(fill).frame(width: 10, height: 10); Text(title) }
+    }
 }

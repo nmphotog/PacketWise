@@ -31,3 +31,38 @@ import Testing
     #expect(HopLatency.biggestJump([(1, 2), (2, 5)]) == nil)          // under 10 ms
     #expect(HopLatency.median([3, 1, 2]) == 2 && HopLatency.median([1, 2, 3, 4]) == 2.5 && HopLatency.median([]) == nil)
 }
+
+@Test func subnetMapBlocksAndCells() {
+    let me = IPv4Address.parse("192.168.0.140")!
+    let i24 = NetworkInterface(name: "en0", address: me, netmask: 0xFFFF_FF00)
+    #expect(SubnetMap.blocks(i24) == [IPv4Address.parse("192.168.0.0")!])
+    let i22 = NetworkInterface(name: "en0", address: IPv4Address.parse("10.40.2.87")!, netmask: 0xFFFF_FC00)
+    #expect(SubnetMap.blocks(i22).map(IPv4.string) == ["10.40.0.0", "10.40.1.0", "10.40.2.0", "10.40.3.0"])
+    let i16 = NetworkInterface(name: "en0", address: IPv4Address.parse("172.16.9.20")!, netmask: 0xFFFF_0000)
+    #expect(SubnetMap.blocks(i16).map(IPv4.string) == ["172.16.9.0"])
+
+    let gw = IPv4Address.parse("192.168.0.1")!
+    let used: Set<UInt32> = [gw, IPv4Address.parse("192.168.0.2")!, IPv4Address.parse("192.168.0.10")!]
+    let p = { (s: String) in SubnetMap.cell(IPv4Address.parse(s)!, in: i24, used: used, gateway: gw) }
+    #expect(p("192.168.0.0") == .reserved && p("192.168.0.255") == .reserved)
+    #expect(p("192.168.0.1") == .gateway && p("192.168.0.2") == .used && p("192.168.0.3") == .free && p("192.168.0.140") == .me)
+    // A /16 scan only covers this device's /24, and .0/.255 there are ordinary, unscanned addresses.
+    #expect(SubnetMap.cell(IPv4Address.parse("172.16.9.0")!, in: i16, used: [], gateway: nil) == .outside)
+
+    let run = SubnetMap.longestFreeRun(block: IPv4Address.parse("192.168.0.0")!, in: i24, used: used, gateway: gw)
+    #expect(run.map { IPv4.string($0.0) } == "192.168.0.11" && run.map { IPv4.string($0.1) } == "192.168.0.139")   // .3–.9 and .141–.254 are shorter
+}
+
+@Test func subnetMapMatchesScanTargetsExactly() {
+    for (addr, mask) in [("192.168.0.140", 0xFFFF_FF00), ("10.40.2.87", 0xFFFF_FC00), ("172.16.9.20", 0xFFFF_0000),
+                         ("192.168.5.9", 0xFFFF_FFF8), ("10.0.0.1", 0xFFFF_FFFE)] as [(String, UInt32)] {
+        let i = NetworkInterface(name: "en0", address: IPv4Address.parse(addr)!, netmask: mask)
+        let targets = Set(i.scanTargets)
+        for b in SubnetMap.blocks(i) {
+            for a in b...(b + 255) {
+                let c = SubnetMap.cell(a, in: i, used: [], gateway: nil)
+                #expect((c == .free) == targets.contains(a), "\(IPv4.string(a)) in \(addr)")
+            }
+        }
+    }
+}

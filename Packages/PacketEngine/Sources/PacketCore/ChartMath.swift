@@ -76,3 +76,51 @@ public enum HopLatency {
         return Jump(from: from, to: to, deltaMs: d, persists: persists)
     }
 }
+
+/// The Discover subnet map: which /24 blocks to draw, and what each address in them is.
+public enum SubnetMap {
+    public enum Cell: Sendable, Equatable {
+        case outside     // not part of what the scan covered
+        case reserved    // the subnet's network or broadcast address
+        case free        // scanned, nothing answered
+        case used        // something answered
+        case gateway
+        case me
+    }
+
+    /// The /24 blocks a scan covers, lowest first: one to four for a /24–/22, one for anything else.
+    public static func blocks(_ i: NetworkInterface) -> [UInt32] {
+        guard i.prefixLength >= 22, i.prefixLength <= 24 else { return [i.address & 0xFFFF_FF00] }
+        return stride(from: i.network, through: i.broadcast, by: 256).map { $0 }
+    }
+
+    public static func cell(_ a: UInt32, in i: NetworkInterface, used: Set<UInt32>, gateway: UInt32?) -> Cell {
+        if a == i.address { return .me }
+        if i.prefixLength < 31, a == i.network || a == i.broadcast { return .reserved }
+        guard let r = scanned(i), r.contains(a) else { return .outside }
+        if a == gateway { return .gateway }
+        return used.contains(a) ? .used : .free
+    }
+
+    /// The range `scanTargets` covers, without building the array (the map asks for every cell).
+    static func scanned(_ i: NetworkInterface) -> ClosedRange<UInt32>? {
+        guard i.prefixLength < 31 else { return nil }
+        if i.prefixLength < 22 { let b = i.address & 0xFFFF_FF00; return (b + 1)...(b + 254) }
+        return (i.network &+ 1)...(i.broadcast &- 1)
+    }
+
+    /// The longest run of free addresses in one /24 block, as (first, last), for picking a static address.
+    public static func longestFreeRun(block: UInt32, in i: NetworkInterface, used: Set<UInt32>, gateway: UInt32?) -> (UInt32, UInt32)? {
+        var best: (UInt32, UInt32)?
+        var start: UInt32?
+        for a in block...(block + 255) {
+            if cell(a, in: i, used: used, gateway: gateway) == .free {
+                if start == nil { start = a }
+                if let s = start, (best.map { $0.1 - $0.0 } ?? 0) < a - s || best == nil { best = (s, a) }
+            } else {
+                start = nil
+            }
+        }
+        return best
+    }
+}
