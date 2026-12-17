@@ -273,6 +273,7 @@ struct PingView: View {
                 ForEach(model.replies.suffix(100).reversed()) { r in replyRow(r) }
             }
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
         .card()
     }
 
