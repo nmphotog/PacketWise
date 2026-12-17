@@ -251,19 +251,36 @@ public actor RDAPBootstraps {
 // MARK: - HTTPS and port 43
 
 enum HTTPS {
-    /// GET with no cookies or cache; the reply is capped. Returns the body and the time to the answer.
+    /// No cookies, no cache, nothing written to disk.
+    static let session = URLSession(configuration: .ephemeral)
+
+    /// GET with the reply capped while it downloads: past `maxBytes` the transfer stops. Redirects are
+    /// followed only to https. Returns the body and the time to the answer.
     static func get(_ url: URL, accept: String, maxBytes: Int, timeout: TimeInterval = 15) async throws -> (Data, Double) {
         var req = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: timeout)
         req.httpShouldHandleCookies = false
         req.setValue(accept, forHTTPHeaderField: "Accept")
         let start = ContinuousClock.now
-        let (data, resp) = try await URLSession.shared.data(for: req)
+        let (bytes, resp) = try await session.bytes(for: req, delegate: HTTPSOnlyRedirects())
         let ms = (ContinuousClock.now - start).inMilliseconds
-        guard data.count <= maxBytes else { throw WhoisError.tooLarge }
         if let http = resp as? HTTPURLResponse, http.statusCode != 200 {
             throw http.statusCode == 404 ? WhoisError.notFound : WhoisError.http(http.statusCode)
         }
+        guard resp.expectedContentLength <= Int64(maxBytes) else { throw WhoisError.tooLarge }
+        var data = Data()
+        for try await b in bytes {
+            data.append(b)
+            if data.count > maxBytes { throw WhoisError.tooLarge }   // leaving the loop cancels the download
+        }
         return (data, ms)
+    }
+}
+
+/// Registries are reached over https; a redirect anywhere else is refused.
+final class HTTPSOnlyRedirects: NSObject, URLSessionTaskDelegate, Sendable {
+    func urlSession(_ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
+                    newRequest request: URLRequest) async -> URLRequest? {
+        request.url?.scheme?.lowercased() == "https" ? request : nil
     }
 }
 

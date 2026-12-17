@@ -81,3 +81,17 @@ private extension URLRequest {
         return r
     }
 }
+
+@Test func registryFetchRefusesOversizeRepliesAndNonHTTPSRedirects() async throws {
+    let big = serveHTTPOnce("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: 3000000\r\nConnection: close\r\n\r\n{")
+    await #expect(throws: WhoisError.tooLarge) {
+        _ = try await HTTPS.get(URL(string: "http://127.0.0.1:\(big)/")!, accept: "application/json", maxBytes: 2_000_000, timeout: 5)
+    }
+    let moved = serveHTTPOnce("HTTP/1.1 302 Found\r\nLocation: http://127.0.0.1:9/x\r\nContent-Length: 0\r\nConnection: close\r\n\r\n")
+    await #expect(throws: WhoisError.http(302)) {
+        _ = try await HTTPS.get(URL(string: "http://127.0.0.1:\(moved)/")!, accept: "application/json", maxBytes: 2_000_000, timeout: 5)
+    }
+    let ok = serveHTTPOnce("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: 2\r\nConnection: close\r\n\r\n{}")
+    let (data, _) = try await HTTPS.get(URL(string: "http://127.0.0.1:\(ok)/")!, accept: "application/json", maxBytes: 2_000_000, timeout: 5)
+    #expect(data == Data("{}".utf8))
+}
