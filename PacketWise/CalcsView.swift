@@ -57,7 +57,7 @@ struct SubnetCalc: View {
             if input.contains(":") {
                 if let p = IPv6Prefix(input) { ipv6(p) } else { invalid }
             } else {
-                if let p = IPv4Prefix(input) { ipv4(p) } else { invalid }
+                if let p = IPv4Prefix(input) { ipv4(p, typed: IPv4Prefix.typedAddress(input)) } else { invalid }
             }
         }
     }
@@ -66,19 +66,56 @@ struct SubnetCalc: View {
         Text("Enter an address with /length or a dotted mask.").font(.footnote).foregroundStyle(.secondary)
     }
 
-    private func ipv4(_ p: IPv4Prefix) -> some View {
-        CalcCard {
+    private func ipv4(_ p: IPv4Prefix, typed: UInt32?) -> some View {
+        // The address as typed, when it isn't the network address itself: that's the step people trip on.
+        let address = typed.flatMap { $0 != p.network ? $0 : nil }
+        return CalcCard {
+            if let a = address {
+                ResultRow("Address", IPv4.string(a))
+                if let pos = p.position(of: a) {
+                    Text(Self.describe(pos)).font(.caption).foregroundStyle(.secondary)
+                        .frame(maxWidth: .infinity, alignment: .trailing)
+                }
+            }
             ResultRow("Network", p.text)
             // /31 (RFC 3021 point-to-point) and /32 (single host) have no broadcast address.
             ResultRow("Broadcast", p.length >= 31 ? (p.length == 31 ? "none (point-to-point)" : "none (host)") : IPv4.string(p.last))
-            ResultRow("Usable", "\(IPv4.string(p.usableRange.lowerBound)) – \(IPv4.string(p.usableRange.upperBound))")
-            ResultRow("Hosts", p.usableCount.formatted())
+            ResultRow("First usable", IPv4.string(p.usableRange.lowerBound))
+            ResultRow("Last usable", IPv4.string(p.usableRange.upperBound))
+            ResultRow("Usable hosts", p.usableCount.formatted())
             ResultRow("Mask", IPv4.string(p.mask))
             ResultRow("Wildcard", IPv4.string(p.wildcard))
             Divider()
-            Text("Binary · network bits highlighted").font(.caption).foregroundStyle(.secondary)
-            BinaryBits(value: p.network, networkBits: p.length)
+            Text("Binary · network bits in blue, host bits in orange").font(.caption).foregroundStyle(.secondary)
+            if let a = address { BinaryRow(label: "Address", bits: BinaryBits(value: a, networkBits: p.length, hostColor: .orange)) }
+            BinaryRow(label: "Network", bits: BinaryBits(value: p.network, networkBits: p.length))
+            if p.length < 31 { BinaryRow(label: "Broadcast", bits: BinaryBits(value: p.last, networkBits: p.length, hostColor: .orange)) }
+            if p.length < 31 {
+                Text(Self.explain(p, address))
+                    .font(.caption).foregroundStyle(.secondary)
+                    .padding(.top, 4)
+            }
         }
+    }
+
+    static func describe(_ pos: SubnetPosition) -> String {
+        switch pos {
+        case .network: "the network address, not a host"
+        case .broadcast: "the broadcast address, not a host"
+        case .host(let n, let total): "host \(n.formatted()) of \(total.formatted()) in this subnet"
+        }
+    }
+
+    /// One line that says how the bits give the answers.
+    static func explain(_ p: IPv4Prefix, _ address: UInt32?) -> String {
+        let n = p.length
+        var s = "Keep the \(n) network bits and set the other \(32 - n) to 0: that's the network. Set them to 1: that's the broadcast."
+        if let a = address, case .host(let k, _)? = p.position(of: a) {
+            let bits = String(a & ~p.mask, radix: 2)
+            let padded = String(repeating: "0", count: max(0, 32 - n - bits.count)) + bits
+            s += " The host bits \(padded) are \(k), so this is host \(k)."
+        }
+        return s
     }
 
     private func ipv6(_ p: IPv6Prefix) -> some View {
@@ -101,6 +138,8 @@ struct BinaryBits: View {
     var markBit: Int? = nil
     /// Fade host bits further, for the summary row.
     var fadeHost = false
+    /// Colour the host bits (the subnet calculator's typed address and broadcast).
+    var hostColor: Color? = nil
     var bold = false
 
     var body: some View {
@@ -117,7 +156,7 @@ struct BinaryBits: View {
                 } else if count < networkBits {
                     piece.foregroundColor = .accentColor
                 } else {
-                    piece.foregroundColor = fadeHost ? Color.secondary.opacity(0.5) : .secondary
+                    piece.foregroundColor = hostColor ?? (fadeHost ? Color.secondary.opacity(0.5) : .secondary)
                 }
                 count += 1
             }

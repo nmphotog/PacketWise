@@ -100,3 +100,19 @@ private func v6(_ s: String) -> IPv6Prefix { IPv6Prefix(s)! }
         try PrefixMath.vlsm(parent: v4("10.0.0.0/24"), needs: needs)
     }
 }
+
+@Test func whereATypedAddressSitsInItsSubnet() {
+    let p = IPv4Prefix("192.168.10.75/26")!
+    #expect(p.text == "192.168.10.64/26")
+    #expect(IPv4Prefix.typedAddress("192.168.10.75/26") == IPv4Address.parse("192.168.10.75"))
+    #expect(p.position(of: IPv4Address.parse("192.168.10.75")!) == .host(11, of: 62))
+    #expect(p.position(of: IPv4Address.parse("192.168.10.64")!) == .network)
+    #expect(p.position(of: IPv4Address.parse("192.168.10.127")!) == .broadcast)
+    #expect(p.position(of: IPv4Address.parse("192.168.10.128")!) == nil)
+    let p31 = IPv4Prefix("10.0.0.1/31")!
+    #expect(p31.position(of: IPv4Address.parse("10.0.0.0")!) == .host(1, of: 2))   // RFC 3021: both are hosts
+    // Gemini's sheet: 10.20.4.130/27 → first .129, last .158.
+    let q = IPv4Prefix("10.20.4.130/27")!
+    #expect(IPv4.string(q.usableRange.lowerBound) == "10.20.4.129" && IPv4.string(q.usableRange.upperBound) == "10.20.4.158")
+    #expect(IPv4Prefix("10.0.0.0/29")!.usableCount == 6)
+}

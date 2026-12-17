@@ -173,6 +173,27 @@ public extension IPPrefix where Raw == UInt32 {
         length >= 31 ? network...last : (network + 1)...(last - 1)
     }
     var usableCount: UInt64 { UInt64(usableRange.upperBound - usableRange.lowerBound) + 1 }
+
+    /// Where an address sits in this subnet: its network or broadcast address, or host n of the usable count.
+    /// Nil when the address is outside the subnet.
+    func position(of address: UInt32) -> SubnetPosition? {
+        guard contains(address) else { return nil }
+        if length < 31 {
+            if address == network { return .network }
+            if address == last { return .broadcast }
+        }
+        return .host(UInt64(address - usableRange.lowerBound) + 1, of: usableCount)
+    }
+
+    /// The address as typed, before host bits are dropped: "10.1.4.7/22" gives 10.1.4.7.
+    static func typedAddress(_ text: String) -> UInt32? {
+        text.trimmedWhitespace.split(whereSeparator: { $0 == "/" || $0 == " " }).first.flatMap { IPv4Address.parse(String($0)) }
+    }
+}
+
+public enum SubnetPosition: Sendable, Equatable {
+    case network, broadcast
+    case host(UInt64, of: UInt64)
 }
 
 public enum IPv4Address {
