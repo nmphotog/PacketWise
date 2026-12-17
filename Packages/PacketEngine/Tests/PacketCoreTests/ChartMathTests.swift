@@ -19,3 +19,15 @@ import Testing
     #expect(AnswerAgreement.classify([a]) == [.agree])
     #expect(AnswerAgreement.classify([[], []]) == [.agree, .agree])           // both empty: same answer
 }
+
+@Test func hopLatencyFindsTheLinkThatAddsDelay() {
+    let path: [(hop: Int, ms: Double?)] = [(1, 2), (2, 9.8), (3, 11.2), (4, 12), (5, 49.6), (6, 51.3), (7, nil), (8, 52.4)]
+    let j = HopLatency.biggestJump(path)
+    #expect(j?.from == 4 && j?.to == 5 && j?.persists == true)
+    #expect(abs((j?.deltaMs ?? 0) - 37.6) < 1e-9)
+    // One router slow to answer, later hops back to normal: not a slow link.
+    let blip: [(hop: Int, ms: Double?)] = [(1, 2), (2, 10), (3, 80), (4, 12), (5, 13)]
+    #expect(HopLatency.biggestJump(blip)?.to == 3 && HopLatency.biggestJump(blip)?.persists == false)
+    #expect(HopLatency.biggestJump([(1, 2), (2, 5)]) == nil)          // under 10 ms
+    #expect(HopLatency.median([3, 1, 2]) == 2 && HopLatency.median([1, 2, 3, 4]) == 2.5 && HopLatency.median([]) == nil)
+}

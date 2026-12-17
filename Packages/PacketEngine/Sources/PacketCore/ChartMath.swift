@@ -43,3 +43,36 @@ public enum AnswerAgreement: String, Sendable, Equatable {
         }
     }
 }
+
+/// Latency along a trace: each hop's median round trip, and the biggest step up between answering hops.
+public enum HopLatency {
+    public struct Jump: Sendable, Equatable {
+        public let from: Int        // last answering hop before the step
+        public let to: Int          // hop where the delay appears
+        public let deltaMs: Double
+        /// Every later answering hop stays up too. When it doesn't, the "jump" is one router that
+        /// answers traceroute slowly, not a slow link.
+        public let persists: Bool
+    }
+
+    public static func median(_ v: [Double]) -> Double? {
+        guard !v.isEmpty else { return nil }
+        let s = v.sorted()
+        return s.count % 2 == 1 ? s[s.count / 2] : (s[s.count / 2 - 1] + s[s.count / 2]) / 2
+    }
+
+    /// `hops` in order: (hop number, median ms or nil for no answer). Steps under `minimumMs` don't count.
+    public static func biggestJump(_ hops: [(hop: Int, ms: Double?)], minimumMs: Double = 10) -> Jump? {
+        let answered = hops.compactMap { h in h.ms.map { (h.hop, $0) } }
+        guard answered.count >= 2 else { return nil }
+        var best: (Int, Int, Double, Int)?          // from, to, delta, index of `to`
+        for i in 1..<answered.count {
+            let d = answered[i].1 - answered[i - 1].1
+            if d >= minimumMs, d > (best?.2 ?? 0) { best = (answered[i - 1].0, answered[i].0, d, i) }
+        }
+        guard let (from, to, d, i) = best else { return nil }
+        let before = answered[i - 1].1
+        let persists = answered[(i + 1)...].allSatisfy { $0.1 >= before + d / 2 }
+        return Jump(from: from, to: to, deltaMs: d, persists: persists)
+    }
+}

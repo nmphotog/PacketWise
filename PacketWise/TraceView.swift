@@ -122,6 +122,9 @@ struct TraceView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 setup
+                if model.hops.filter({ !$0.probes.compactMap(\.rttMs).isEmpty }).count >= 2 {
+                    TraceLatencyCard(hops: model.hops, origins: model.origins)
+                }
                 if !model.hops.isEmpty || model.isRunning || model.errorText != nil { results }
             }
             .padding(16)
@@ -354,4 +357,73 @@ extension SavedRunKind {
                 }
             }
         }])
+}
+
+/// Each hop's median round trip as a bar, tinted by the network that owns the hop (when Origin AS is on),
+/// with the biggest step up called out.
+struct TraceLatencyCard: View {
+    let hops: [TraceHop]
+    let origins: [String: String]
+
+    private static let palette: [Color] = [.blue, .orange, .green, .purple, .pink, .teal, .yellow, .indigo]
+
+    private func median(_ h: TraceHop) -> Double? { HopLatency.median(h.probes.compactMap(\.rttMs)) }
+    private func network(_ h: TraceHop) -> String? { h.addresses.first.flatMap { origins[$0] }.flatMap { $0.isEmpty ? nil : $0 } }
+
+    var body: some View {
+        let medians = hops.map { (hop: $0.ttl, ms: median($0)) }
+        let slowest = max(medians.compactMap(\.ms).max() ?? 1, 1)
+        let jump = HopLatency.biggestJump(medians)
+        let networks = hops.compactMap(network).reduce(into: [String]()) { if !$0.contains($1) { $0.append($1) } }
+        VStack(alignment: .leading, spacing: 6) {
+            Text("Latency by hop").font(.subheadline.weight(.semibold))
+            Text(origins.isEmpty ? "Median of each hop's probes." : "Median of each hop's probes. Colour is the network that owns the hop.")
+                .font(.caption).foregroundStyle(.secondary)
+            ForEach(Array(hops.enumerated()), id: \.element.ttl) { i, h in
+                let net = network(h)
+                if let net, net != (i > 0 ? network(hops[i - 1]) : nil) {
+                    Text(verbatim: net).font(.caption2.weight(.bold))
+                        .foregroundStyle(Self.palette[(networks.firstIndex(of: net) ?? 0) % Self.palette.count])
+                        .padding(.top, 6)
+                }
+                HStack(spacing: 8) {
+                    Text(verbatim: String(h.ttl)).font(.caption.monospaced()).foregroundStyle(.secondary).frame(minWidth: 18, alignment: .leading)
+                    if let ms = median(h) {
+                        GeometryReader { g in
+                            ZStack(alignment: .leading) {
+                                Capsule().fill(Color(.tertiarySystemGroupedBackground))
+                                Capsule().fill(net.map { Self.palette[(networks.firstIndex(of: $0) ?? 0) % Self.palette.count] } ?? Color.gray)
+                                    .frame(width: max(4, g.size.width * ms / slowest))
+                            }
+                        }
+                        .frame(height: 10)
+                        .accessibilityHidden(true)
+                        Text(String(format: "%.0f ms", ms)).font(.caption.monospaced()).frame(minWidth: 56, alignment: .trailing)
+                    } else {
+                        Text("* * *  no answer").font(.caption.monospaced()).foregroundStyle(.secondary)
+                        Spacer()
+                    }
+                }
+                .frame(minHeight: 22)
+                .accessibilityElement(children: .combine)
+                .accessibilityLabel("Hop \(h.ttl), " + (median(h).map { String(format: "%.0f milliseconds", $0) } ?? "no answer"))
+            }
+            if let j = jump {
+                Group {
+                    if j.persists {
+                        Text("\(Text("Biggest jump: hop \(j.from) → \(j.to), +\(Int(j.deltaMs.rounded())) ms.").fontWeight(.semibold)) Later hops stay up too, so the delay is on that link, not at the destination.")
+                    } else {
+                        Text("\(Text("Hop \(j.to) answers slowly (+\(Int(j.deltaMs.rounded())) ms),").fontWeight(.semibold)) but later hops are back down: that router is just slow to answer traceroute, not slowing traffic.")
+                    }
+                }
+                .font(.footnote)
+                .padding(10)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background((j.persists ? Color.orange : Color.secondary).opacity(0.15), in: RoundedRectangle(cornerRadius: 12))
+                .padding(.top, 6)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .card()
+    }
 }
