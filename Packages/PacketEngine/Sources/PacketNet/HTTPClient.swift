@@ -81,8 +81,12 @@ public enum HTTPTargetError: Error, Equatable, CustomStringConvertible {
 public enum HTTPTarget {
     /// What the user typed, as a URL: a bare host or path gets https://.
     public static func url(from text: String) throws(HTTPTargetError) -> URL {
-        let t = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        var t = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !t.isEmpty else { throw .empty }
+        // A bare IPv6 address needs brackets in a URL: 2001:db8::1 → [2001:db8::1]; a zone's % is escaped.
+        if !t.contains("://"), !t.hasPrefix("["), let v6 = HostLookup.ipv6Literal(t) {
+            t = "[" + v6.replacingOccurrences(of: "%", with: "%25") + "]"
+        }
         let withScheme = t.contains("://") ? t : "https://" + t
         guard let c = URLComponents(string: withScheme), let scheme = c.scheme?.lowercased() else { throw .noHost }
         guard scheme == "http" || scheme == "https" else { throw .scheme(scheme) }

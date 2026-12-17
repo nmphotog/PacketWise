@@ -95,3 +95,33 @@ private extension URLRequest {
     let (data, _) = try await HTTPS.get(URL(string: "http://127.0.0.1:\(ok)/")!, accept: "application/json", maxBytes: 2_000_000, timeout: 5)
     #expect(data == Data("{}".utf8))
 }
+
+@Test func ipv6TargetsBecomeBracketedURLs() throws {
+    #expect(try HTTPTarget.url(from: "2001:db8::1").absoluteString == "https://[2001:db8::1]")
+    #expect(try HTTPTarget.url(from: "[2001:db8::1]:8443/status").absoluteString == "https://[2001:db8::1]:8443/status")
+    #expect(try HTTPTarget.url(from: "http://[::1]:8080/").host == "::1")
+    #expect(TLSTarget.parse("[2001:db8::1]:8443").map { "\($0.host) \($0.port)" } == "2001:db8::1 8443")
+}
+
+@Test func plainRequestOverIPv6Loopback() async throws {
+    let fd = socket(AF_INET6, SOCK_STREAM, 0)
+    var one: Int32 = 1
+    setsockopt(fd, SOL_SOCKET, SO_REUSEADDR, &one, socklen_t(MemoryLayout<Int32>.size))
+    var a = sockaddr_in6()
+    a.sin6_len = UInt8(MemoryLayout<sockaddr_in6>.size); a.sin6_family = sa_family_t(AF_INET6); a.sin6_addr = in6addr_loopback
+    _ = withUnsafePointer(to: &a) { $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { bind(fd, $0, socklen_t(MemoryLayout<sockaddr_in6>.size)) } }
+    listen(fd, 1)
+    var len = socklen_t(MemoryLayout<sockaddr_in6>.size)
+    _ = withUnsafeMutablePointer(to: &a) { $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { getsockname(fd, $0, &len) } }
+    let port = UInt16(bigEndian: a.sin6_port)
+    Thread {
+        let c = accept(fd, nil, nil)
+        var buf = [UInt8](repeating: 0, count: 4096)
+        _ = recv(c, &buf, buf.count, 0)
+        let reply = "HTTP/1.1 204 No Content\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+        _ = reply.withCString { send(c, $0, strlen($0), 0) }
+        usleep(100_000); close(c); close(fd)
+    }.start()
+    let r = await HTTPClient.run(try HTTPTarget.url(from: "http://[::1]:\(port)/"), options: HTTPOptions())
+    #expect(r.error == nil && r.status == 204)
+}
