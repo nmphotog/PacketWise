@@ -58,9 +58,6 @@ enum ToolID: String, CaseIterable, Identifiable, Hashable {
         }
     }
 
-    /// A short line under the tile's name, where the name alone isn't enough.
-    var caption: String? { self == .http ? "curl-style requests" : nil }
-
     /// Built and usable today; the rest show a "coming" screen.
     var isAvailable: Bool { [.discover, .ping, .trace, .ports, .dns, .identify, .http, .tls, .whois, .time, .wake, .subnet].contains(self) }
 
@@ -72,7 +69,8 @@ enum ToolID: String, CaseIterable, Identifiable, Hashable {
 struct ToolsHome: View {
     @State private var snapshot: NetworkSnapshot = .empty
     @State private var showSettings = false
-    @ScaledMetric(relativeTo: .body) private var tileMinWidth: CGFloat = 104
+    /// 4 across on an iPhone at the default text size; larger text widens it, so the grid falls back to 3 (owner, 2026-12-16).
+    @ScaledMetric(relativeTo: .body) private var tileMinWidth: CGFloat = 76
     @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
@@ -262,17 +260,15 @@ struct ToolTile: View {
     var body: some View {
         VStack(spacing: 6) {
             Image(systemName: tool.symbol)
-                .font(.title2)
+                .font(.title3)
                 .foregroundStyle(tool.isAvailable ? AnyShapeStyle(.tint) : AnyShapeStyle(.secondary))
             Text(tool.title).font(.subheadline.weight(.semibold))
-            if let c = tool.caption, tool.isAvailable {
-                Text(c).font(.caption2).foregroundStyle(.secondary).multilineTextAlignment(.center)
-            }
+                .lineLimit(1).minimumScaleFactor(0.85)
             if !tool.isAvailable {
                 Text("Soon").font(.caption2).foregroundStyle(.secondary)
             }
         }
-        .frame(maxWidth: .infinity, minHeight: 92)
+        .frame(maxWidth: .infinity, minHeight: 80)
         .padding(.vertical, 6)
         .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 18))
         .contentShape(RoundedRectangle(cornerRadius: 18))
