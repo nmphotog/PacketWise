@@ -96,17 +96,17 @@ struct ToolsHome: View {
             .navigationDestination(for: ToolID.self) { tool in
                 switch tool {
                 case .discover: DiscoverView()
-                case .ping: PingView(defaultTarget: snapshot.gateways.first ?? "")
+                case .ping: PingView(defaultTarget: snapshot.gateway4 ?? "")
                 case .subnet: SubnetCalcScreen()
                 case .dns: DNSView(systemResolvers: snapshot.dnsServers)
                 case .trace: TraceView(dnsServer: snapshot.dnsServers.first)
                 case .whois: WhoisView(systemResolvers: snapshot.dnsServers)
-                case .identify: IdentifyView(target: snapshot.gateways.first ?? "")
+                case .identify: IdentifyView(target: snapshot.gateway4 ?? "")
                 case .http: HTTPView()
                 case .tls: TLSView()
-                case .time: TimeView(gateway: snapshot.gateways.first)
+                case .time: TimeView(gateway: snapshot.gateway4)
                 case .wake: WakeView()
-                case .ports: PortsView(defaultTarget: snapshot.gateways.first ?? "")
+                case .ports: PortsView(defaultTarget: snapshot.gateway4 ?? "")
                 }
             }
             .task { snapshot = await NetworkSnapshot.current() }
@@ -163,7 +163,7 @@ struct NetworkCard: View {
                     .font(.system(.title2, design: .monospaced).weight(.medium))
                     .textSelection(.enabled)
                 Grid(alignment: .leadingFirstTextBaseline, horizontalSpacing: 12, verticalSpacing: 6) {
-                    row("Gateway", snapshot.gateways.first ?? "—")
+                    row("Gateway", snapshot.gateway4 ?? snapshot.gateways.first ?? "—")
                     row("DNS", snapshot.dnsServers.isEmpty ? "—" : snapshot.dnsServers.prefix(3).joined(separator: ", "))
                     row("IPv6", ipv6Summary)
                     GridRow {

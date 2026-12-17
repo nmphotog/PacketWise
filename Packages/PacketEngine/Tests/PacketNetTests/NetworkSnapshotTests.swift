@@ -15,3 +15,12 @@ import Testing
     for a in s.ipv6 { #expect(a.prefixLength <= 128) }
     #expect(s.dnsServers.count <= 8)
 }
+
+@Test func gateway4SkipsIPv6() {
+    // iOS on a dual-stack LAN can list the fe80:: gateway first.
+    var s = NetworkSnapshot.empty
+    s.gateways = ["fe80::1%en0", "192.168.0.1"]
+    #expect(s.gateway4 == "192.168.0.1")
+    s.gateways = ["fe80::1%en0"]
+    #expect(s.gateway4 == nil)
+}

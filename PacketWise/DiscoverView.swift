@@ -257,7 +257,7 @@ struct SubnetGridView: View {
                 .padding(16)
             }
             .background(Color(.systemGroupedBackground))
-            .task { gateway = await NetworkSnapshot.current().gateways.first.flatMap(IPv4Address.parse) }
+            .task { gateway = await NetworkSnapshot.current().gateway4.flatMap(IPv4Address.parse) }
         } else {
             ContentUnavailableView("No subnet", systemImage: "square.grid.4x3.fill",
                                    description: Text("Join Wi-Fi or plug in Ethernet, then scan."))

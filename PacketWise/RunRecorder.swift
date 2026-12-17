@@ -88,7 +88,7 @@ enum RunRecorder {
                        ipv4Address: s.ipv4.map { IPv4.string($0.address) },
                        ipv4PrefixLength: s.ipv4?.prefixLength,
                        ipv6Addresses: s.ipv6.map(\.address),
-                       gateway: s.gateways.first,
+                       gateway: s.gateway4,
                        dnsServers: s.dnsServers)
     }
 

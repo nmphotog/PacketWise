@@ -13,6 +13,9 @@ public struct NetworkSnapshot: Sendable {
     public var gateways: [String]
     public var dnsServers: [String]
 
+    /// The first IPv4 gateway. iOS can list an IPv6 (fe80::) gateway first on a dual-stack LAN.
+    public var gateway4: String? { gateways.first { PacketCore.IPv4Address.parse($0) != nil } }
+
     public static let empty = NetworkSnapshot(kind: .none, ipv4: nil, ipv6: [], gateways: [], dnsServers: [])
 
     /// Reads the interface (getifaddrs), the path (NWPathMonitor: type and gateways) and the resolver's DNS servers.
