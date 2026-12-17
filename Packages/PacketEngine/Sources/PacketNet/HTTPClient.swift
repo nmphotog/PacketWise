@@ -210,7 +210,19 @@ final class HTTPExchange: NSObject, URLSessionDataDelegate, @unchecked Sendable 
             if go { followed += 1 }
             return go
         }
-        completionHandler(follow ? request : nil)
+        completionHandler(follow ? Self.dropSecrets(request, leaving: response.url) : nil)
+    }
+
+    /// Like curl: credentials typed for one site don't follow a redirect to another host, scheme or port.
+    static func dropSecrets(_ request: URLRequest, leaving from: URL?) -> URLRequest {
+        guard let to = request.url, let from,
+              to.host?.lowercased() != from.host?.lowercased() || to.scheme?.lowercased() != from.scheme?.lowercased()
+                || to.port != from.port else { return request }
+        var next = request
+        for name in (request.allHTTPHeaderFields ?? [:]).keys where HTTPHeader.isSensitive(name) {
+            next.setValue(nil, forHTTPHeaderField: name)
+        }
+        return next
     }
 
     func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive response: URLResponse,

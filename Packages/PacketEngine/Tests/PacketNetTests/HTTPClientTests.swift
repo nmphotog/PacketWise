@@ -56,3 +56,28 @@ private func serveHTTPOnce(_ reply: String) -> UInt16 {
     #expect(r.redirects.count == 1)
     #expect(r.redirects.first?.location.hasSuffix("/next") == true)
 }
+
+@Test func redirectToAnotherHostDropsCredentials() {
+    var req = URLRequest(url: URL(string: "https://other.example/next")!)
+    req.setValue("Bearer secret", forHTTPHeaderField: "Authorization")
+    req.setValue("s=abc", forHTTPHeaderField: "Cookie")
+    req.setValue("keep", forHTTPHeaderField: "X-Trace")
+    let moved = HTTPExchange.dropSecrets(req, leaving: URL(string: "https://site.example/")!)
+    #expect(moved.value(forHTTPHeaderField: "Authorization") == nil)
+    #expect(moved.value(forHTTPHeaderField: "Cookie") == nil)
+    #expect(moved.value(forHTTPHeaderField: "X-Trace") == "keep")
+
+    let samePlace = HTTPExchange.dropSecrets(req, leaving: URL(string: "https://other.example/start")!)
+    #expect(samePlace.value(forHTTPHeaderField: "Authorization") == "Bearer secret")
+    let downgraded = HTTPExchange.dropSecrets(URLRequest(url: URL(string: "http://other.example/")!).with(req.allHTTPHeaderFields),
+                                              leaving: URL(string: "https://other.example/")!)
+    #expect(downgraded.value(forHTTPHeaderField: "Authorization") == nil)
+}
+
+private extension URLRequest {
+    func with(_ headers: [String: String]?) -> URLRequest {
+        var r = self
+        for (k, v) in headers ?? [:] { r.setValue(v, forHTTPHeaderField: k) }
+        return r
+    }
+}
