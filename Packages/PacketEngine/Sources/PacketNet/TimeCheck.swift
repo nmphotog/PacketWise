@@ -56,7 +56,7 @@ public enum TimeClient {
     public static func check(_ server: String, run: UUID) async -> TimeCheck {
         var c = TimeCheck(server: server)
         do {
-            let address = try await HostLookup.ipv4(server)
+            let address = try await HostLookup.any(server).address
             c.address = address
             let (reply, t4) = try await Courier.shared.send(
                 ActivityEntry(proto: .udp, destination: address, port: NTP.port, bytes: 48, note: "NTP"), run: run) {
@@ -87,10 +87,10 @@ public enum TimeClient {
     }
 
     static func blockingQuery(_ address: String, port: UInt16 = NTP.port) throws -> (NTP.Reply, Double) {
-        let fd = socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP)
+        guard let to = SocketAddress(address, port: port) else { throw TimeClientError.bad("bad address") }
+        let fd = socket(to.family, SOCK_DGRAM, IPPROTO_UDP)
         guard fd >= 0 else { throw TimeClientError.socket(String(cString: strerror(errno))) }
         defer { close(fd) }
-        guard let to = SocketAddress(address, port: port), to.family == AF_INET else { throw TimeClientError.bad("bad address") }
 
         let t1 = now()
         let packet = NTP.request(transmit: t1)
@@ -102,8 +102,8 @@ public enum TimeClient {
         while now() < deadline {
             var pfd = pollfd(fd: fd, events: Int16(POLLIN), revents: 0)
             guard poll(&pfd, 1, Int32(max(1, (deadline - now()) * 1000))) > 0 else { break }
-            var from = sockaddr_in()
-            var len = socklen_t(MemoryLayout<sockaddr_in>.size)
+            var from = sockaddr_storage()
+            var len = socklen_t(MemoryLayout<sockaddr_storage>.size)
             let n = withUnsafeMutablePointer(to: &from) { p in
                 p.withMemoryRebound(to: sockaddr.self, capacity: 1) { recvfrom(fd, &buf, buf.count, 0, $0, &len) }
             }

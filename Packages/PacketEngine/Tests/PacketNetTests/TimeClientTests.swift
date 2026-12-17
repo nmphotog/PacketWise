@@ -68,3 +68,31 @@ private func fakeServer(ahead: Double) -> (UInt16, Task<Void, Never>) {
     }
     #expect(await Courier.shared.takeLog(for: run).count == 3)
 }
+
+@Test func timeQueryWorksOverIPv6Loopback() async throws {
+    let fd = socket(AF_INET6, SOCK_DGRAM, IPPROTO_UDP)
+    var a = sockaddr_in6()
+    a.sin6_len = UInt8(MemoryLayout<sockaddr_in6>.size); a.sin6_family = sa_family_t(AF_INET6)
+    a.sin6_addr = in6addr_loopback
+    _ = withUnsafePointer(to: &a) { $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { bind(fd, $0, socklen_t(MemoryLayout<sockaddr_in6>.size)) } }
+    var len = socklen_t(MemoryLayout<sockaddr_in6>.size)
+    _ = withUnsafeMutablePointer(to: &a) { $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { getsockname(fd, $0, &len) } }
+    let port = UInt16(bigEndian: a.sin6_port)
+    let server = Task.detached {
+        var buf = [UInt8](repeating: 0, count: 48)
+        var from = sockaddr_in6(); var fl = socklen_t(MemoryLayout<sockaddr_in6>.size)
+        let n = withUnsafeMutablePointer(to: &from) { $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { recvfrom(fd, &buf, 48, 0, $0, &fl) } }
+        guard n == 48 else { close(fd); return }
+        let t = TimeClient.now() - 0.25
+        var r = [UInt8](repeating: 0, count: 48)
+        r[0] = 0x24; r[1] = 1; r[12...15] = ArraySlice(Array("GPS\0".utf8))
+        r[24...31] = buf[40...47]
+        NTP.put(t, into: &r, at: 32); NTP.put(t, into: &r, at: 40)
+        _ = withUnsafePointer(to: &from) { $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { sendto(fd, r, 48, 0, $0, fl) } }
+        close(fd)
+    }
+    let (reply, t4) = try await TimeClient.query("::1", port: port)
+    await server.value
+    #expect(abs(NTP.measure(reply, received: t4).offset + 0.25) < 0.05)
+    #expect(reply.referenceID == "GPS")
+}
