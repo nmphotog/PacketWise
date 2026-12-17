@@ -181,7 +181,7 @@ struct TraceView: View {
                             .frame(width: 88)
                     }
                     .padding(.horizontal, 10)
-                    .frame(minHeight: 36)
+                    .frame(minHeight: 44)
                     .background(Color(.tertiarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 10))
                 }
             }

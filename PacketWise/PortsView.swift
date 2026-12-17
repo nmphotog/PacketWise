@@ -183,7 +183,7 @@ struct PortsView: View {
                         let on = model.portsText == p.ports
                         Button(p.name) { model.portsText = p.ports }
                             .font(.footnote)
-                            .padding(.horizontal, 12).frame(minHeight: 36)
+                            .padding(.horizontal, 12).frame(minHeight: 44)
                             .background(on ? AnyShapeStyle(.tint.opacity(0.25)) : AnyShapeStyle(Color(.tertiarySystemGroupedBackground)), in: Capsule())
                             .buttonStyle(.plain)
                             .accessibilityAddTraits(on ? .isSelected : [])

@@ -121,8 +121,8 @@ struct WhoisView: View {
 
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 8) {
-                    Chip(model.lookingUpPublicIP ? "Getting public IP…" : "My public IP", minHeight: 36) { model.myPublicIP() }
-                    ForEach(recent, id: \.self) { t in Chip(t, font: .footnote.monospaced(), minHeight: 36) { model.lookUp(t) } }
+                    Chip(model.lookingUpPublicIP ? "Getting public IP…" : "My public IP") { model.myPublicIP() }
+                    ForEach(recent, id: \.self) { t in Chip(t, font: .footnote.monospaced()) { model.lookUp(t) } }
                 }
             }
             Text("Looks up public registries (RDAP, or classic WHOIS where a domain has no RDAP). What you look up is sent to them.")

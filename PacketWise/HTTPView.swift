@@ -229,8 +229,10 @@ struct HTTPResultView: View {
                             .offset(x: g.size.width * p.offset / total)
                     }
                     .frame(height: 10)
+                    .accessibilityHidden(true)   // the bar is drawn; the words beside it say the same
                     Text(String(format: "%.0f ms", p.ms)).font(.caption.monospaced()).frame(width: 64, alignment: .trailing)
                 }
+                .accessibilityElement(children: .combine)
             }
             HStack {
                 Text("Total").font(.caption.weight(.semibold))
@@ -311,6 +313,7 @@ struct HTTPResultView: View {
             Text(verbatim: value ?? "—").font(.footnote).foregroundStyle(warn ? .orange : .primary).textSelection(.enabled)
             Spacer(minLength: 0)
         }
+        .accessibilityElement(children: .combine)
     }
 
     private func copyButton(_ title: String, _ text: String) -> some View {

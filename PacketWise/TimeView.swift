@@ -139,6 +139,7 @@ struct TimeResultView: View {
             Spacer()
             Text(v).font(.system(.footnote, design: .monospaced)).foregroundStyle(c).multilineTextAlignment(.trailing)
         }
+        .accessibilityElement(children: .combine)
     }
 
     private func color(_ v: TimeCheck.Verdict) -> Color {

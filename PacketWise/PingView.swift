@@ -252,6 +252,7 @@ struct PingView: View {
                     Spacer()
                 }
                 .font(.system(.footnote, design: .monospaced))
+                .accessibilityElement(children: .combine)
             }
         }
         .font(.subheadline)

@@ -135,7 +135,8 @@ struct DiscoverView: View {
         if model.hosts.isEmpty {
             VStack(spacing: 8) {
                 Image(systemName: "antenna.radiowaves.left.and.right")
-                    .font(.system(size: 40))
+                    .font(.largeTitle)
+                    .imageScale(.large)
                     .foregroundStyle(.secondary)
                 Text(model.isScanning ? "Looking for devices…" : "No devices found")
                     .foregroundStyle(.secondary)

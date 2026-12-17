@@ -303,6 +303,7 @@ struct TLSResultView: View {
                 .foregroundStyle(warn ? .orange : .primary).textSelection(.enabled)
             Spacer(minLength: 0)
         }
+        .accessibilityElement(children: .combine)   // VoiceOver reads "Issuer, …" as one item
     }
 
     private func copyButton(_ title: String, _ text: String, id: String? = nil) -> some View {

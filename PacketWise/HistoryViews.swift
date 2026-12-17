@@ -85,8 +85,8 @@ struct HistoryTab: View {
                 Section {
                     ScrollView(.horizontal, showsIndicators: false) {
                         HStack(spacing: 8) {
-                            Chip("All", font: .subheadline, isOn: filter == nil, minHeight: 34) { filter = nil }
-                            ForEach(Self.filters, id: \.self) { t in Chip(t.title, font: .subheadline, isOn: filter == t, minHeight: 34) { filter = t } }
+                            Chip("All", font: .subheadline, isOn: filter == nil) { filter = nil }
+                            ForEach(Self.filters, id: \.self) { t in Chip(t.title, font: .subheadline, isOn: filter == t) { filter = t } }
                         }
                     }
                 }
