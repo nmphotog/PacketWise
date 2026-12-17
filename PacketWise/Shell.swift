@@ -256,11 +256,14 @@ struct ToolSection: View {
 
 struct ToolTile: View {
     let tool: ToolID
+    /// One height for every icon, so the names under them share a baseline across a row.
+    @ScaledMetric(relativeTo: .title3) private var iconHeight: CGFloat = 28
 
     var body: some View {
         VStack(spacing: 6) {
             Image(systemName: tool.symbol)
                 .font(.title3)
+                .frame(height: iconHeight)
                 .foregroundStyle(tool.isAvailable ? AnyShapeStyle(.tint) : AnyShapeStyle(.secondary))
             Text(tool.title).font(.subheadline.weight(.semibold))
                 .lineLimit(1).minimumScaleFactor(0.85)
