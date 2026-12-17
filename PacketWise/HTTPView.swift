@@ -1,4 +1,5 @@
 import SwiftUI
+import UniformTypeIdentifiers
 import PacketCore
 import PacketNet
 import PacketStore
@@ -314,7 +315,9 @@ struct HTTPResultView: View {
 
     private func copyButton(_ title: String, _ text: String) -> some View {
         Button {
-            UIPasteboard.general.string = text
+            // Headers and bodies can carry tokens: this device only, gone after 10 minutes.
+            UIPasteboard.general.setItems([[UTType.utf8PlainText.identifier: text]],
+                                          options: [.localOnly: true, .expirationDate: Date.now.addingTimeInterval(600)])
             copied = title
         } label: {
             Label(copied == title ? "Copied" : title, systemImage: copied == title ? "checkmark" : "doc.on.doc")

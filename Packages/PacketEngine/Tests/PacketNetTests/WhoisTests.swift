@@ -82,3 +82,8 @@ private let source = RegistrationRecord.Source(protocolName: "RDAP", server: "rd
     #expect(WhoisText.referral(iana) != nil)
     _ = await Courier.shared.takeLog(for: run)
 }
+
+@Test func port43RefusesReferralsIntoPrivateSpace() {
+    #expect(throws: WhoisError.noServer("192.168.1.1")) { _ = try WhoisPort43.exchange(Array("x\r\n".utf8), server: "192.168.1.1", timeout: .seconds(1)) }
+    #expect(throws: WhoisError.noServer("127.0.0.1")) { _ = try WhoisPort43.exchange(Array("x\r\n".utf8), server: "127.0.0.1", timeout: .seconds(1)) }
+}

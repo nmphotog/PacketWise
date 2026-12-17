@@ -86,6 +86,11 @@ struct TLSView: View {
             guard case .success(let url) = result else { return }
             let scoped = url.startAccessingSecurityScopedResource()
             defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+            // A .p12 is a few KB; anything this big isn't one, and needn't be read into memory to find out.
+            guard ((try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0) <= 1_048_576 else {
+                importError = "That file is over 1 MB, which is too big for a .p12."
+                return
+            }
             pendingFile = try? Data(contentsOf: url)
             password = ""
         }

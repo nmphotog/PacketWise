@@ -307,6 +307,8 @@ public enum WhoisPort43 {
         var res: UnsafeMutablePointer<addrinfo>?
         guard getaddrinfo(server, "43", &hints, &res) == 0, let first = res else { throw WhoisError.noServer(server) }
         defer { freeaddrinfo(res) }
+        // Referrals arrive in plain text; one that points into private or local space is refused.
+        guard isPublic(first.pointee.ai_addr, first.pointee.ai_addrlen) else { throw WhoisError.noServer(server) }
         let fd = socket(first.pointee.ai_family, SOCK_STREAM, IPPROTO_TCP)
         guard fd >= 0 else { throw WhoisError.socket(String(cString: strerror(errno))) }
         defer { close(fd) }
@@ -343,6 +345,14 @@ public enum WhoisPort43 {
     static func wait(_ fd: Int32, _ events: Int32, _ deadline: ContinuousClock.Instant) -> Bool {
         var pfd = pollfd(fd: fd, events: Int16(events), revents: 0)
         return poll(&pfd, 1, (deadline - ContinuousClock.now).pollMilliseconds) > 0
+    }
+
+    static func isPublic(_ addr: UnsafeMutablePointer<sockaddr>?, _ len: socklen_t) -> Bool {
+        guard let addr else { return false }
+        var host = [CChar](repeating: 0, count: Int(NI_MAXHOST))
+        guard getnameinfo(addr, len, &host, socklen_t(host.count), nil, 0, NI_NUMERICHOST) == 0 else { return false }
+        let text = String(decoding: host.prefix { $0 != 0 }.map { UInt8(bitPattern: $0) }, as: UTF8.self)
+        return WhoisQuery.parse(text).map(Cymru.isPublic) ?? false
     }
 }
 
