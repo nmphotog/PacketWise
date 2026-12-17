@@ -23,3 +23,23 @@ public enum OffsetScale {
         return 2 * sum + k * 0.6931471805599453
     }
 }
+
+/// Whether resolvers asked the same question gave the same answer. Each answer is its records' data,
+/// order ignored; nil means the query failed. The largest group that more than one resolver shares
+/// agrees; everyone else differs. With no such group (every answer different), all differ.
+public enum AnswerAgreement: String, Sendable, Equatable {
+    case agree, differs, failed
+
+    public static func classify(_ answers: [[String]?]) -> [AnswerAgreement] {
+        let keys = answers.map { $0.map { $0.sorted().joined(separator: "\n") } }
+        var counts: [String: Int] = [:]
+        for k in keys.compactMap({ $0 }) { counts[k, default: 0] += 1 }
+        let top = counts.values.max() ?? 0
+        let leaders = counts.filter { $0.value == top }.map(\.key)
+        let agreed: String? = counts.count == 1 ? counts.keys.first : (top > 1 && leaders.count == 1 ? leaders[0] : nil)
+        return keys.map { k in
+            guard let k else { return .failed }
+            return k == agreed ? .agree : .differs
+        }
+    }
+}

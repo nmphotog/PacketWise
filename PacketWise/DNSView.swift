@@ -73,6 +73,9 @@ final class DNSModel {
         resolvers = r
     }
 
+    /// "Cloudflare" for 1.1.1.1, and so on; a typed resolver has no label.
+    var labels: [String: String] { Dictionary(resolvers.map { ($0.address, $0.label) }, uniquingKeysWith: { a, _ in a }) }
+
     var selectedServers: [String] {
         var s = resolvers.filter(\.selected).map(\.address)
         let c = custom.trimmingCharacters(in: .whitespaces)
@@ -198,6 +201,9 @@ struct DNSView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 setup
+                if model.queriedType != nil, model.order.filter({ model.results[$0] != nil }).count >= 2 {
+                    DNSCompareCard(order: model.order, results: model.results, labels: model.labels)
+                }
                 ForEach(model.order, id: \.self) { server in
                     if let r = model.results[server] { resultCard(server, r) }
                     if let a = model.allResults[server] { AllResultCard(server: server, result: a) }
@@ -537,4 +543,72 @@ extension SavedRunKind {
             }
             return rows
         }])
+}
+
+/// Each resolver's answer time as a bar, and whether its answer matches the others'.
+struct DNSCompareCard: View {
+    let order: [String]
+    let results: [String: Result<DNSResult, Error>]
+    let labels: [String: String]
+
+    private struct Row: Identifiable {
+        let id: String
+        let ms: Double?
+        let agreement: AnswerAgreement
+    }
+
+    private var rows: [Row] {
+        let servers = order.filter { results[$0] != nil }
+        let answers: [[String]?] = servers.map { s in
+            guard case .success(let d)? = results[s] else { return nil }
+            return d.response.answers.map(\.data.text)
+        }
+        let verdicts = AnswerAgreement.classify(answers)
+        return zip(servers, verdicts).map { s, v in
+            let ms: Double? = if case .success(let d)? = results[s] { d.rttMs } else { nil }
+            return Row(id: s, ms: ms, agreement: v)
+        }
+    }
+
+    var body: some View {
+        let rows = rows
+        let slowest = max(rows.compactMap(\.ms).max() ?? 1, 1)
+        VStack(alignment: .leading, spacing: 10) {
+            Text("Resolvers compared").font(.subheadline.weight(.semibold))
+            Text("Answer time, and whether each answer matches the others.").font(.caption).foregroundStyle(.secondary)
+            ForEach(rows) { r in
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack {
+                        Text(labels[r.id] ?? "Other").font(.footnote)
+                        Text(verbatim: r.id).font(.footnote.monospaced()).foregroundStyle(.secondary)
+                        Spacer()
+                        Text(r.ms.map { String(format: "%.0f ms", $0) } ?? "—").font(.footnote.monospaced())
+                    }
+                    HStack(spacing: 8) {
+                        GeometryReader { g in
+                            ZStack(alignment: .leading) {
+                                Capsule().fill(Color(.tertiarySystemGroupedBackground))
+                                Capsule().fill(.tint).frame(width: max(4, g.size.width * (r.ms ?? 0) / slowest))
+                            }
+                        }
+                        .frame(height: 10)
+                        .accessibilityHidden(true)
+                        Text(r.agreement.rawValue.uppercased()).font(.caption2.weight(.bold))
+                            .foregroundStyle(r.agreement == .agree ? Color.green : Color.orange)
+                            .frame(minWidth: 56, alignment: .trailing)
+                    }
+                }
+                .accessibilityElement(children: .combine)
+            }
+            if rows.contains(where: { $0.agreement == .differs }) {
+                Text("\(Text("Answers differ.").fontWeight(.semibold)) Often just a different CDN edge, or a resolver that filters; compare the records and TTLs below before calling one wrong.")
+                    .font(.footnote)
+                    .padding(10)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(Color.orange.opacity(0.15), in: RoundedRectangle(cornerRadius: 12))
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .card()
+    }
 }
