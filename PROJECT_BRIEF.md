@@ -101,6 +101,9 @@ The order from here. Each phase finishes before the next starts.
 - 1.0 claims only what has been checked: Dark Interface and Differentiate Without Color Alone; Larger Text and Sufficient Contrast once the release test passes at the largest size and contrast is checked.
 - **1.1, maybe:** VoiceOver (and Voice Control) on the label, after a full VoiceOver pass of the common tasks. The groundwork is in (rows read as one item, 44-point targets, labelled icon buttons).
 
+### History: delete what's shown (owner, 2026-12-17: parked for 1.1)
+A ••• menu beside Export: Select, "Export N runs shown…", and "Delete N unfiled runs shown…", which follow the filter and search. One confirmation spells out the counts; runs filed under a site are kept unless "Also delete the N filed runs" is pressed. The full wipe stays in Settings › Data & privacy. Mockup on the canvas (HistoryClearMenu, HistoryClearConfirm).
+
 ### IPv6 (owner, 2026-12-17: tiers 0 and 1 ship in 1.0)
 1.0 reaches IPv6 targets: **Ping** (ICMPv6 echo), **Ports** (TCP connect), **DNS** (IPv6 resolvers), **Time** (NTP), **HTTP** and **TLS**. A name with an IPv4 address uses IPv4 (prefer IPv4, like most tools); an IPv6-only name or a typed IPv6 address (brackets and `%zone` allowed) goes over IPv6. Trace, Identify, path MTU and Discover stay IPv4 and say so.
 - Tier 2, next: Trace over IPv6 after a device spike confirms iOS delivers ICMPv6 Time Exceeded to a datagram socket; path MTU over IPv6 (Packet Too Big carries the MTU); origin AS for IPv6 hops; Ports reject spotting over ICMPv6.
