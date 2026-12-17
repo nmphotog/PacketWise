@@ -24,3 +24,10 @@ import Testing
     #expect(Int(f.udpBasePort) + 64 * 5 - 1 == 65_535)
     #expect(Traceroute.udpPortsFit(TraceOptions()).udpBasePort == 33_434)
 }
+
+@Test func anIPv6AddressIsNamedAsSuch() async {
+    for a in ["fd37:5753:430c:4aee:b66a:e44d:1c00:0", "::1", "[2001:db8::1]", "fe80::1%en0"] {
+        await #expect(throws: HostLookupError.ipv6Address(a)) { _ = try await HostLookup.ipv4(a) }
+    }
+    #expect(HostLookupError.ipv6Address("::1").localizedDescription.hasPrefix("IPv6 addresses aren't supported yet"))
+}

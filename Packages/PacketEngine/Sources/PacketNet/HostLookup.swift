@@ -6,11 +6,14 @@ public enum HostLookupError: Error, Equatable, LocalizedError {
     case notFound(String)
     /// The name exists, but only with IPv6 addresses; these tools check IPv4 for now.
     case ipv6Only(String)
+    /// An IPv6 address typed in directly.
+    case ipv6Address(String)
 
     public var errorDescription: String? {
         switch self {
         case .notFound(let h): "Couldn't find \(h). Check the name, or the network's DNS."
         case .ipv6Only(let h): "\(h) has only IPv6 addresses. PacketWise checks IPv4 for now."
+        case .ipv6Address: "IPv6 addresses aren't supported yet. PacketWise checks IPv4 for now."
         }
     }
 }
@@ -21,6 +24,11 @@ public enum HostLookup {
     public static func ipv4(_ host: String) async throws -> String {
         var probe = in_addr()
         if inet_pton(AF_INET, host, &probe) == 1 { return host }
+        var probe6 = in6_addr()
+        let bare = host.hasPrefix("[") && host.hasSuffix("]") ? String(host.dropFirst().dropLast()) : host
+        if inet_pton(AF_INET6, bare.split(separator: "%").first.map(String.init) ?? bare, &probe6) == 1 {
+            throw HostLookupError.ipv6Address(host)
+        }
         if let v4 = try await first(host, family: AF_INET) { return v4 }
         if try await first(host, family: AF_INET6) != nil { throw HostLookupError.ipv6Only(host) }
         throw HostLookupError.notFound(host)

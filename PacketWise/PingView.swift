@@ -265,10 +265,13 @@ struct PingView: View {
             if let error = model.error {
                 Label(error, systemImage: "exclamationmark.triangle").foregroundStyle(.orange)
             }
-            statsGrid
-            if model.replies.count > 1 { chart }
-            Divider()
-            ForEach(model.replies.suffix(100).reversed()) { r in replyRow(r) }
+            // Nothing was sent (a lookup failed): the message alone, no empty statistics.
+            if !model.replies.isEmpty {
+                statsGrid
+                if model.replies.count > 1 { chart }
+                Divider()
+                ForEach(model.replies.suffix(100).reversed()) { r in replyRow(r) }
+            }
         }
         .card()
     }
