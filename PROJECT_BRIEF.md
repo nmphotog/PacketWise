@@ -101,15 +101,11 @@ The order from here. Each phase finishes before the next starts.
 - 1.0 claims only what has been checked: Dark Interface and Differentiate Without Color Alone; Larger Text and Sufficient Contrast once the release test passes at the largest size and contrast is checked.
 - **1.1, maybe:** VoiceOver (and Voice Control) on the label, after a full VoiceOver pass of the common tasks. The groundwork is in (rows read as one item, 44-point targets, labelled icon buttons).
 
-### IPv6 — the next major update after 1.0 (owner, 2026-12-16)
-1.0 ships IPv4-only and says so plainly (a typed IPv6 address gets "IPv6 addresses aren't supported yet"). IPv6 across the whole product is the next actual update; the website says it is coming, with no date.
-- Order: shared IPv4/IPv6 choice in host lookup (prefer IPv4 / IPv4 / IPv6) → Ping → Ports (connect) → Time → path MTU (Packet Too Big) → Trace, after a device spike confirms iOS delivers ICMPv6 Time Exceeded to a datagram socket → Identify (new sign set, no IP ID).
-- Discover over IPv6 (`ff02::1`) and Wake to `ff02::1` wait on the multicast entitlement, like IPv4 broadcast. Unicast Wake over IPv6 needs NDP, so it is as hit-or-miss as IPv4 unicast.
-- Link-local, global and temporary addresses with prefixes
-- Ping, trace and ports over v6; AAAA and `ip6.arpa` PTR lookups
-- Compress/expand notation, prefix delegation planning (/48 → /56 → /64), EUI-64 decode
-- Readiness check: v6 connectivity, DNS over v6, NAT64/DNS64 detection (`ipv4only.arpa`, RFC 7050)
-- Discovery: Bonjour v6 addresses; `ff02::1` all-nodes ping to be verified against the multicast entitlement
+### IPv6 (owner, 2026-12-17: tiers 0 and 1 ship in 1.0)
+1.0 reaches IPv6 targets: **Ping** (ICMPv6 echo), **Ports** (TCP connect), **DNS** (IPv6 resolvers), **Time** (NTP), **HTTP** and **TLS**. A name with an IPv4 address uses IPv4 (prefer IPv4, like most tools); an IPv6-only name or a typed IPv6 address (brackets and `%zone` allowed) goes over IPv6. Trace, Identify, path MTU and Discover stay IPv4 and say so.
+- Tier 2, next: Trace over IPv6 after a device spike confirms iOS delivers ICMPv6 Time Exceeded to a datagram socket; path MTU over IPv6 (Packet Too Big carries the MTU); origin AS for IPv6 hops; Ports reject spotting over ICMPv6.
+- Tier 3: Discover IPv6 neighbors (Bonjour now; `ff02::1` and Wake to `ff02::1` wait on the multicast entitlement). Unicast Wake over IPv6 needs NDP, as hit-or-miss as IPv4 unicast.
+- Tier 4: address types on Home (global, temporary, ULA, link-local), readiness check (NAT64/DNS64 via `ipv4only.arpa`), Identify over IPv6 (no IP ID), prefix-delegation planner and EUI-64 in Calcs.
 
 ## Security and abuse posture (owner, 2026-12-14)
 PacketWise is a tool of goodwill and knowledge. Network engineering is hard, and the tool has to be genuinely useful to the people doing it, but it should not make misuse easy. Every new tool, and every change to an existing one, is checked against the rules below before it ships.
