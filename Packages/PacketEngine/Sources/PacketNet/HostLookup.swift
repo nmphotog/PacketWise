@@ -13,13 +13,38 @@ public enum HostLookupError: Error, Equatable, LocalizedError {
         switch self {
         case .notFound(let h): "Couldn't find \(h). Check the name, or the network's DNS."
         case .ipv6Only(let h): "\(h) has only IPv6 addresses. PacketWise checks IPv4 for now."
-        case .ipv6Address: "IPv6 addresses aren't supported yet. PacketWise checks IPv4 for now."
+        case .ipv6Address: "This tool works over IPv4 for now. Ping, Ports, DNS, Time, HTTP and TLS reach IPv6 addresses."
         }
     }
 }
 
-/// One place that turns what the user typed into an IPv4 address, and says why when it can't.
+/// What a lookup found: the address as text, and which family it is.
+public struct ResolvedHost: Sendable, Equatable {
+    public let address: String
+    public let isIPv6: Bool
+}
+
+/// One place that turns what the user typed into an address, and says why when it can't.
 public enum HostLookup {
+    /// For tools that reach IPv6 too: an IPv4 or IPv6 literal is used as is (brackets and a %zone
+    /// allowed); a name resolves to IPv4 when it has one, else IPv6 (prefer IPv4, like most tools).
+    public static func any(_ host: String) async throws -> ResolvedHost {
+        var probe = in_addr()
+        if inet_pton(AF_INET, host, &probe) == 1 { return ResolvedHost(address: host, isIPv6: false) }
+        if let v6 = ipv6Literal(host) { return ResolvedHost(address: v6, isIPv6: true) }
+        if let v4 = try await first(host, family: AF_INET) { return ResolvedHost(address: v4, isIPv6: false) }
+        if let v6 = try await first(host, family: AF_INET6) { return ResolvedHost(address: v6, isIPv6: true) }
+        throw HostLookupError.notFound(host)
+    }
+
+    /// "fe80::1%en0", "[2001:db8::1]" → the address without brackets, zone kept; nil when it isn't IPv6.
+    static func ipv6Literal(_ host: String) -> String? {
+        let bare = host.hasPrefix("[") && host.hasSuffix("]") ? String(host.dropFirst().dropLast()) : host
+        var probe6 = in6_addr()
+        let addr = bare.split(separator: "%", maxSplits: 1).first.map(String.init) ?? bare
+        return inet_pton(AF_INET6, addr, &probe6) == 1 ? bare : nil
+    }
+
     /// An IPv4 literal is used as is; a name is resolved (A record) with getaddrinfo.
     public static func ipv4(_ host: String) async throws -> String {
         var probe = in_addr()

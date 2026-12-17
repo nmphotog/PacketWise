@@ -1,3 +1,4 @@
+import Darwin
 import Testing
 @testable import PacketNet
 
@@ -29,5 +30,17 @@ import Testing
     for a in ["fd37:5753:430c:4aee:b66a:e44d:1c00:0", "::1", "[2001:db8::1]", "fe80::1%en0"] {
         await #expect(throws: HostLookupError.ipv6Address(a)) { _ = try await HostLookup.ipv4(a) }
     }
-    #expect(HostLookupError.ipv6Address("::1").localizedDescription.hasPrefix("IPv6 addresses aren't supported yet"))
+    #expect(HostLookupError.ipv6Address("::1").localizedDescription.hasPrefix("This tool works over IPv4 for now"))
+}
+
+@Test func anyLookupTakesBothFamilies() async throws {
+    #expect(try await HostLookup.any("192.0.2.1") == ResolvedHost(address: "192.0.2.1", isIPv6: false))
+    #expect(try await HostLookup.any("fd37:5753:430c:4aee:b66a:e44d:1c00:0") == ResolvedHost(address: "fd37:5753:430c:4aee:b66a:e44d:1c00:0", isIPv6: true))
+    #expect(try await HostLookup.any("[2001:db8::1]") == ResolvedHost(address: "2001:db8::1", isIPv6: true))
+    #expect(try await HostLookup.any("fe80::1%lo0") == ResolvedHost(address: "fe80::1%lo0", isIPv6: true))
+    #expect(try await HostLookup.any("localhost").address.isEmpty == false)
+    await #expect(throws: HostLookupError.notFound("no-such-host.invalid")) { _ = try await HostLookup.any("no-such-host.invalid") }
+    #expect(SocketAddress("fe80::1%lo0", port: 0)?.family == AF_INET6)
+    #expect(SocketAddress("fe80::1%nosuchif9", port: 0) == nil)
+    #expect(SocketAddress("[::1]", port: 123)?.family == AF_INET6)
 }
