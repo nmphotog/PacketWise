@@ -97,6 +97,10 @@ The order from here. Each phase finishes before the next starts.
 
 - **SSO trace (SAML and OIDC)** in an in-app browser: decode redirect and POST bindings (POST via an injected script that reads the auto-submitted form; spike first), show issuer, destination, audience, InResponseTo, NotBefore/NotOnOrAfter vs device clock, which parts are signed, signing certificate (shared with the TLS inspector), encrypted-assertion presence; OIDC `id_token` claims. Signature verification later. Limits: only flows run in our browser. Assertions are bearer credentials full of personal data: never stored or exported by default, redacted on screen until revealed, saving is opt-in.
 
+### Accessibility Nutrition Labels (owner, 2026-12-16)
+- 1.0 claims only what has been checked: Dark Interface and Differentiate Without Color Alone; Larger Text and Sufficient Contrast once the release test passes at the largest size and contrast is checked.
+- **1.1, maybe:** VoiceOver (and Voice Control) on the label, after a full VoiceOver pass of the common tasks. The groundwork is in (rows read as one item, 44-point targets, labelled icon buttons).
+
 ### IPv6 — the next major update after 1.0 (owner, 2026-12-16)
 1.0 ships IPv4-only and says so plainly (a typed IPv6 address gets "IPv6 addresses aren't supported yet"). IPv6 across the whole product is the next actual update; the website says it is coming, with no date.
 - Order: shared IPv4/IPv6 choice in host lookup (prefer IPv4 / IPv4 / IPv6) → Ping → Ports (connect) → Time → path MTU (Packet Too Big) → Trace, after a device spike confirms iOS delivers ICMPv6 Time Exceeded to a datagram socket → Identify (new sign set, no IP ID).
