@@ -45,8 +45,12 @@ public enum ICMPPing {
         AsyncThrowingStream { continuation in
             let task = Task {
                 do {
-                    let target = try await resolveIPv4(host)
-                    let socket = try ICMPSocket(ttl: options.ttl, dontFragment: options.dontFragment)
+                    let resolved = try await HostLookup.any(host)
+                    let target = resolved.address
+                    let socket: any EchoSocket = resolved.isIPv6
+                        ? try ICMPv6Socket(hopLimit: options.ttl)
+                        : try ICMPSocket(ttl: options.ttl, dontFragment: options.dontFragment)
+                    let proto: ActivityEntry.Proto = resolved.isIPv6 ? .icmpv6 : .icmp
                     var seq = 0
                     while options.count.map({ seq < $0 }) ?? true {
                         try Task.checkCancellation()
@@ -54,7 +58,7 @@ public enum ICMPPing {
                         let started = ContinuousClock.now
                         let s = seq
                         let reply = try await Courier.shared.send(
-                            ActivityEntry(proto: .icmp, destination: target, bytes: 8 + options.payloadSize), run: run) {
+                            ActivityEntry(proto: proto, destination: target, bytes: 8 + options.payloadSize), run: run) {
                             await socket.echo(sequence: s, to: target, payloadSize: options.payloadSize, timeout: options.timeout)
                         }
                         continuation.yield(reply)

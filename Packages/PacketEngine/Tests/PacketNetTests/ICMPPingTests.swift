@@ -46,3 +46,16 @@ import PacketCore
     #expect(probes == 2)                                           // the baseline, then 1500 crosses
     #expect(await Courier.shared.takeLog(for: run).count == 2)
 }
+
+@Test func pingIPv6LoopbackEndToEnd() async throws {
+    var options = PingOptions()
+    options.count = 3
+    options.interval = .milliseconds(50)
+    let run = UUID()
+    var replies: [PingReply] = []
+    for try await r in ICMPPing.run(host: "::1", options: options, run: run) { replies.append(r) }
+    #expect(replies.map(\.sequence) == [1, 2, 3])
+    #expect(replies.allSatisfy { $0.rttMs != nil && $0.problem == nil && $0.from == "::1" })
+    let log = await Courier.shared.takeLog(for: run)
+    #expect(log.count == 3 && log.allSatisfy { $0.proto == .icmpv6 })
+}
