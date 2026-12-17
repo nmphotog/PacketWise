@@ -65,7 +65,9 @@ public final class ClientIdentity: @unchecked Sendable {
     /// A .p12 / .pfx file and its password. Nothing is written to the keychain.
     public static func importPKCS12(_ data: Data, password: String) throws(ImportError) -> ClientIdentity {
         var items: CFArray?
-        let status = SecPKCS12Import(data as CFData, [kSecImportExportPassphrase as String: password] as CFDictionary, &items)
+        // Memory only: on macOS (and so a Mac Catalyst build) SecPKCS12Import otherwise adds the identity to the keychain.
+        let options: [String: Any] = [kSecImportExportPassphrase as String: password, kSecImportToMemoryOnly as String: true]
+        let status = SecPKCS12Import(data as CFData, options as CFDictionary, &items)
         guard status == errSecSuccess else { throw status == errSecAuthFailed ? .wrongPassword : .failed(status) }
         guard let first = (items as? [[String: Any]])?.first, let raw = first[kSecImportItemIdentity as String] else { throw .noIdentity }
         return ClientIdentity(raw as! SecIdentity)
