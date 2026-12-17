@@ -16,7 +16,7 @@ struct DataPrivacyView: View {
     private var storeSize: String {
         guard let url = try? StoreLoader.storeURL() else { return "" }
         let bytes = ["", "-wal", "-shm"].reduce(0) { sum, s in
-            sum + ((try? FileManager.default.attributesOfItem(atPath: url.path + s)[.size] as? Int) ?? 0)
+            sum + ((try? URL(fileURLWithPath: url.path + s).resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0)
         }
         return bytes.formatted(.byteCount(style: .file))
     }
