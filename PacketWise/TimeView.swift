@@ -96,6 +96,7 @@ struct TimeResultView: View {
 
     var body: some View {
         VStack(spacing: 12) {
+            if report.checks.filter({ $0.offsetMs != nil }).count >= 2 { TimeOffsetStrip(checks: report.checks) }
             ForEach(report.checks) { c in card(c) }
         }
     }
@@ -169,4 +170,53 @@ extension SavedRunKind {
                  c.error ?? c.kiss.map { "KoD \($0)" } ?? ""]
             }
         }])
+}
+
+/// Every answering clock as a dot on one line centred on this phone (log scale), so the odd one out shows at a glance.
+struct TimeOffsetStrip: View {
+    let checks: [TimeCheck]
+    @ScaledMetric(relativeTo: .footnote) private var dot: CGFloat = 14
+
+    private var answered: [TimeCheck] { checks.filter { $0.offsetMs != nil } }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("Clocks against this phone").font(.subheadline.weight(.semibold))
+            Text("Log scale, so a few milliseconds and several seconds both fit.").font(.caption).foregroundStyle(.secondary)
+            GeometryReader { g in
+                let w = g.size.width
+                ZStack(alignment: .topLeading) {
+                    Rectangle().fill(Color(.separator)).frame(height: 2).offset(y: dot / 2 + 8)
+                    Rectangle().fill(.secondary).frame(width: 2, height: dot + 16).offset(x: w / 2 - 1)
+                    ForEach(answered) { c in
+                        Circle().fill(color(c.verdict)).frame(width: dot, height: dot)
+                            .offset(x: w * OffsetScale.position(c.offsetMs ?? 0) - dot / 2, y: 8)
+                    }
+                }
+            }
+            .frame(height: dot + 16)
+            .accessibilityHidden(true)
+            HStack {
+                Text("behind"); Spacer(); Text("this phone"); Spacer(); Text("ahead")
+            }
+            .font(.caption2).foregroundStyle(.secondary)
+            .accessibilityHidden(true)
+            ForEach(answered) { c in
+                HStack(spacing: 8) {
+                    Circle().fill(color(c.verdict)).frame(width: 10, height: 10).accessibilityHidden(true)
+                    Text(verbatim: c.server).font(.footnote.monospaced())
+                    Spacer()
+                    Text(TimeResultView.offset(c.offsetMs ?? 0).replacingOccurrences(of: " this phone", with: ""))
+                        .font(.footnote.monospaced()).foregroundStyle(color(c.verdict))
+                }
+                .accessibilityElement(children: .combine)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .card()
+    }
+
+    private func color(_ v: TimeCheck.Verdict) -> Color {
+        switch v { case .inStep: .green; case .off: .orange; case .badlyOff: .red; case .noAnswer: .secondary }
+    }
 }
