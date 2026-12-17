@@ -14,7 +14,7 @@ struct DiscoverView: View {
     @AppStorage("discover.udp") private var useUDP = false
 
     enum Mode: String, CaseIterable, Identifiable {
-        case list = "List", subnet = "Subnet", map = "Map"
+        case list = "List", subnet = "Subnet"
         var id: Self { self }
     }
 
@@ -36,7 +36,7 @@ struct DiscoverView: View {
                     ForEach(Mode.allCases) { Text($0.rawValue).tag($0) }
                 }
                 .pickerStyle(.segmented)
-                .frame(width: 240)
+                .frame(width: 170)
             }
             ToolbarItem(placement: .primaryAction) {
                 Button { model.toggle() } label: {
@@ -143,10 +143,8 @@ struct DiscoverView: View {
             }
         } else if mode == .list {
             hostList
-        } else if mode == .subnet {
-            SubnetGridView(hosts: model.hosts, interface: model.interface)
         } else {
-            NetworkMapView(hosts: model.hosts)
+            SubnetGridView(hosts: model.hosts, interface: model.interface)
         }
     }
 
@@ -198,62 +196,6 @@ struct DiscoverView: View {
         }
         .listStyle(.plain)
         .refreshable { await model.refresh() }
-    }
-}
-
-// MARK: - Map
-
-struct NetworkMapView: View {
-    let hosts: [DiscoveredHost]
-
-    var body: some View {
-        GeometryReader { geo in
-            let center = CGPoint(x: geo.size.width / 2, y: geo.size.height / 2)
-            let hub = hosts.first(where: \.isThisDevice) ?? hosts[0]
-            let others = hosts.filter { $0.id != hub.id }
-            let radius = max(70, min(geo.size.width, geo.size.height) / 2 - 50)
-            let points: [CGPoint] = others.indices.map { i in
-                let angle = Double(i) / Double(max(others.count, 1)) * 2 * .pi - .pi / 2
-                return CGPoint(x: center.x + radius * cos(angle), y: center.y + radius * sin(angle))
-            }
-
-            ZStack {
-                Path { p in
-                    for pt in points { p.move(to: center); p.addLine(to: pt) }
-                }
-                .stroke(Color.secondary.opacity(0.35), lineWidth: 1)
-
-                NodeView(host: hub, prominent: true).position(center)
-                ForEach(Array(others.enumerated()), id: \.element.id) { i, h in
-                    NodeView(host: h, prominent: false).position(points[i])
-                }
-            }
-        }
-        .padding(24)
-    }
-}
-
-private struct NodeView: View {
-    let host: DiscoveredHost
-    let prominent: Bool
-
-    var body: some View {
-        VStack(spacing: 3) {
-            Image(systemName: host.symbol)
-                .font(.system(size: prominent ? 22 : 14))
-                .foregroundStyle(.white)
-                .frame(width: prominent ? 48 : 32, height: prominent ? 48 : 32)
-                .background(Circle().fill(host.isThisDevice ? Color.accentColor : Color.gray))
-            Text(host.ip)
-                .font(.caption2.monospacedDigit())
-            if host.hostname != nil || prominent {
-                Text(host.displayName)
-                    .font(.caption2)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-                    .frame(maxWidth: 90)
-            }
-        }
     }
 }
 
