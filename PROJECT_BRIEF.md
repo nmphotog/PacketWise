@@ -97,7 +97,10 @@ The order from here. Each phase finishes before the next starts.
 
 - **SSO trace (SAML and OIDC)** in an in-app browser: decode redirect and POST bindings (POST via an injected script that reads the auto-submitted form; spike first), show issuer, destination, audience, InResponseTo, NotBefore/NotOnOrAfter vs device clock, which parts are signed, signing certificate (shared with the TLS inspector), encrypted-assertion presence; OIDC `id_token` claims. Signature verification later. Limits: only flows run in our browser. Assertions are bearer credentials full of personal data: never stored or exported by default, redacted on screen until revealed, saving is opt-in.
 
-### IPv6 (woven through every phase)
+### IPv6 — the next major update after 1.0 (owner, 2026-12-16)
+1.0 ships IPv4-only and says so plainly (a typed IPv6 address gets "IPv6 addresses aren't supported yet"). IPv6 across the whole product is the next actual update; the website says it is coming, with no date.
+- Order: shared IPv4/IPv6 choice in host lookup (prefer IPv4 / IPv4 / IPv6) → Ping → Ports (connect) → Time → path MTU (Packet Too Big) → Trace, after a device spike confirms iOS delivers ICMPv6 Time Exceeded to a datagram socket → Identify (new sign set, no IP ID).
+- Discover over IPv6 (`ff02::1`) and Wake to `ff02::1` wait on the multicast entitlement, like IPv4 broadcast. Unicast Wake over IPv6 needs NDP, so it is as hit-or-miss as IPv4 unicast.
 - Link-local, global and temporary addresses with prefixes
 - Ping, trace and ports over v6; AAAA and `ip6.arpa` PTR lookups
 - Compress/expand notation, prefix delegation planning (/48 → /56 → /64), EUI-64 decode
