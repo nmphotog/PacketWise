@@ -129,10 +129,6 @@ struct WakeView: View {
                 Chip("255.255.255.255", font: .footnote.monospaced(), isOn: model.destination == .all) { model.destination = .all }
                 Chip("Host IP…", font: .footnote.monospaced(), isOn: model.destination == .host) { model.destination = .host }
             }
-            if model.destination != .host {
-                Text("Broadcast needs Apple's multicast entitlement, which PacketWise is still waiting on. Until it arrives iOS may refuse the send; a host IP works now.")
-                    .font(.caption).foregroundStyle(.secondary)
-            }
             if model.destination == .host {
                 TextField("IPv4 address", text: $model.host)
                     .font(.system(.body, design: .monospaced))

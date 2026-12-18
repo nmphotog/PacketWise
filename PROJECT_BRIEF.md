@@ -40,7 +40,7 @@ The order from here. Each phase finishes before the next starts.
 - [ ] Tools-based app structure. **Home screen = direction A, "Toolbox"** (2026-12-14): current-network card on top, tool grid below, tabs Tools / Sites / History / Calcs. Mirrors TerraGlyph's dashboard. Direction B (network health) becomes the network card's detail view; direction C (job runbook) lives under Sites. Mockups: claude.ai design canvas "PacketWise UI directions".
 - [ ] Appearance (light/dark/system) and text-size settings
 - [x] Courier: app-wide politeness, per-run activity log, queue time excluded from latency (2026-12-14)
-- [x] Apply for Apple's multicast networking entitlement (long lead time): **requested 2026-12-15** for SSDP/UPnP discovery, Wake-on-LAN and ff02::1 all-nodes discovery, all user-initiated, link-local and rate-limited. Waiting on Apple; when granted it shows as a capability on the App ID and the provisioning profile needs regenerating.
+- [x] Apply for Apple's multicast networking entitlement (long lead time): **requested 2026-12-15** for SSDP/UPnP discovery, Wake-on-LAN and ff02::1 all-nodes discovery, all user-initiated, link-local and rate-limited. **Granted 2026-12-18** (team level); enabled on the App ID and in `PacketWise.entitlements` (`com.apple.developer.networking.multicast`).
 - [x] **Feasibility spike** on a real iPhone (iOS 27, Wi-Fi), 2026-12-14. All in user space, no raw sockets:
 
   | Capability | Result |
@@ -91,7 +91,7 @@ The order from here. Each phase finishes before the next starts.
   - Hosts for the Privacy page: Time contacts only the servers the user picks; time.apple.com and pool.ntp.org are offered as chips, never asked unless tapped.
 
 ### Phase 3 — Entitlement or setup dependent
-- SSDP/UPnP discovery (multicast entitlement). Wake-on-LAN shipped 2026-12-16: unicast works now; subnet and all-ones broadcast wait on the same entitlement
+- SSDP/UPnP discovery (multicast entitlement). Wake-on-LAN shipped 2026-12-16: unicast and, since the entitlement (2026-12-18), subnet and all-ones broadcast
 - SNMP sysName/sysDescr
 - iperf3 client
 
@@ -107,7 +107,7 @@ A ••• menu beside Export: Select, "Export N runs shown…", and "Delete N 
 ### IPv6 (owner, 2026-12-17: tiers 0 and 1 ship in 1.0)
 1.0 reaches IPv6 targets: **Ping** (ICMPv6 echo), **Ports** (TCP connect), **DNS** (IPv6 resolvers), **Time** (NTP), **HTTP** and **TLS**. A name with an IPv4 address uses IPv4 (prefer IPv4, like most tools); an IPv6-only name or a typed IPv6 address (brackets and `%zone` allowed) goes over IPv6. Trace, Identify, path MTU and Discover stay IPv4 and say so.
 - Tier 2, next: Trace over IPv6 after a device spike confirms iOS delivers ICMPv6 Time Exceeded to a datagram socket; path MTU over IPv6 (Packet Too Big carries the MTU); origin AS for IPv6 hops; Ports reject spotting over ICMPv6.
-- Tier 3: Discover IPv6 neighbors (Bonjour now; `ff02::1` and Wake to `ff02::1` wait on the multicast entitlement). Unicast Wake over IPv6 needs NDP, as hit-or-miss as IPv4 unicast.
+- Tier 3: Discover IPv6 neighbors (Bonjour now; `ff02::1` and Wake to `ff02::1` are unblocked: entitlement granted 2026-12-18). Unicast Wake over IPv6 needs NDP, as hit-or-miss as IPv4 unicast.
 - Tier 4: address types on Home (global, temporary, ULA, link-local), readiness check (NAT64/DNS64 via `ipv4only.arpa`), Identify over IPv6 (no IP ID), prefix-delegation planner and EUI-64 in Calcs.
 
 ## Security and abuse posture (owner, 2026-12-14)
@@ -151,7 +151,7 @@ The other half of the posture: a hostile network must not be able to use PacketW
 - **Memory safety:** parsers are Swift with bounds checks; raw-pointer code is limited to socket calls, getnameinfo and the libresolv shim.
 - **Data at rest:** SwiftData store and activity logs in Application Support; display settings in UserDefaults.
 - **Supply chain:** no third-party dependencies.
-- **Entitlements:** none beyond defaults; multicast requested.
+- **Entitlements:** multicast networking (granted 2026-12-18), nothing else.
 
 **Mitigations in place**
 - Every network parser is bounds-checked, pointer-loop-safe (DNS) and **fuzzed**: 20,000 hostile or mutated packets per test run across the DNS, NetBIOS and ICMP parsers, plus 5,000 hostile strings across the address, prefix and port-list parsers (`UntrustedInputTests`).
