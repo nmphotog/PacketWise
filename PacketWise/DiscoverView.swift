@@ -283,7 +283,7 @@ struct SubnetGridView: View {
                 }
             }
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel("\(IPv4.string(base)) slash 24: \(inUse) in use, \(free) free. The List view names each host.")
+            .accessibilityLabel(gridLabel(i, base, inUse: inUse, free: free))
             if let (lo, hi) = run, hi > lo {
                 Text("Longest free run: \(IPv4.string(lo)) – \(IPv4.string(hi)) (\(hi - lo + 1) addresses)")
                     .font(.caption).foregroundStyle(.secondary)
@@ -293,20 +293,18 @@ struct SubnetGridView: View {
     }
 
     private func cellView(_ c: SubnetMap.Cell, selected: Bool) -> some View {
-        let fill: AnyShapeStyle = switch c {
-        case .me: AnyShapeStyle(.tint)
-        case .gateway: AnyShapeStyle(Color.green)
-        case .used: AnyShapeStyle(Color.blue.opacity(0.65))
-        case .free: AnyShapeStyle(Color(.tertiarySystemGroupedBackground))
-        case .reserved, .outside: AnyShapeStyle(Color.clear)
-        }
-        return RoundedRectangle(cornerRadius: 3)
-            .fill(fill)
-            .overlay(RoundedRectangle(cornerRadius: 3).strokeBorder(
-                c == .reserved ? AnyShapeStyle(Color.secondary.opacity(0.5)) : AnyShapeStyle(Color.clear),
-                style: StrokeStyle(lineWidth: 1, dash: [2, 2])))
-            .overlay(RoundedRectangle(cornerRadius: 3).strokeBorder(selected ? Color.primary : Color.clear, lineWidth: 2))
+        SubnetCellSwatch(cell: c, cornerRadius: 3)
+            // The ring sits outside the cell with a gap, so it shows on any fill, the white phone cell included.
+            .overlay(RoundedRectangle(cornerRadius: 5).stroke(selected ? Color.primary : Color.clear, lineWidth: 1.5).padding(-3))
             .aspectRatio(1, contentMode: .fit)
+    }
+
+    private func gridLabel(_ i: NetworkInterface, _ base: UInt32, inUse: Int, free: Int) -> String {
+        var parts = ["\(IPv4.string(base)) slash 24: \(inUse) in use, \(free) free."]
+        if let g = gateway, g & 0xFFFF_FF00 == base { parts.append("Gateway \(IPv4.string(g)).") }
+        if i.address & 0xFFFF_FF00 == base { parts.append("This phone \(IPv4.string(i.address)).") }
+        parts.append("The List view names each host.")
+        return parts.joined(separator: " ")
     }
 
     private func detail(_ h: DiscoveredHost) -> some View {
@@ -331,16 +329,54 @@ struct SubnetGridView: View {
 
     private var legend: some View {
         HStack(spacing: 14) {
-            key(AnyShapeStyle(Color.green), "Gateway")
-            key(AnyShapeStyle(Color.blue.opacity(0.65)), "Answered")
-            key(AnyShapeStyle(.tint), "This phone")
-            key(AnyShapeStyle(Color(.tertiarySystemGroupedBackground)), "Free")
+            key(.gateway, "Gateway")
+            key(.used, "Answered")
+            key(.me, "This phone")
+            key(.free, "Free")
         }
         .font(.caption2).foregroundStyle(.secondary)
         .accessibilityHidden(true)
     }
 
-    private func key(_ fill: AnyShapeStyle, _ title: String) -> some View {
-        HStack(spacing: 5) { RoundedRectangle(cornerRadius: 2).fill(fill).frame(width: 10, height: 10); Text(title) }
+    private func key(_ c: SubnetMap.Cell, _ title: String) -> some View {
+        HStack(spacing: 5) { SubnetCellSwatch(cell: c, cornerRadius: 3).frame(width: 14, height: 14); Text(title) }
+    }
+}
+
+/// One subnet cell: colour plus a mark, so the gateway and this phone don't rely on colour alone.
+/// Marks scale with the cell (16 flexible columns), not with Dynamic Type, so they never overflow.
+struct SubnetCellSwatch: View {
+    let cell: SubnetMap.Cell
+    let cornerRadius: CGFloat
+
+    var body: some View {
+        RoundedRectangle(cornerRadius: cornerRadius)
+            .fill(fill)
+            .overlay(RoundedRectangle(cornerRadius: cornerRadius).strokeBorder(
+                cell == .reserved ? AnyShapeStyle(Color.secondary.opacity(0.5)) : AnyShapeStyle(Color.clear),
+                style: StrokeStyle(lineWidth: 1, dash: [2, 2])))
+            .overlay { GeometryReader { g in mark(g.size.width).position(x: g.size.width / 2, y: g.size.height / 2) } }
+    }
+
+    private var fill: AnyShapeStyle {
+        switch cell {
+        case .me: AnyShapeStyle(Color.primary)        // white in dark, black in light
+        case .gateway: AnyShapeStyle(Color.green)
+        case .used: AnyShapeStyle(Color.blue.opacity(0.65))
+        case .free: AnyShapeStyle(Color(.tertiarySystemGroupedBackground))
+        case .reserved, .outside: AnyShapeStyle(Color.clear)
+        }
+    }
+
+    @ViewBuilder private func mark(_ w: CGFloat) -> some View {
+        switch cell {
+        case .gateway:
+            Text(verbatim: "G").font(.system(size: w * 0.62, weight: .heavy, design: .rounded))
+                .foregroundStyle(Color.black.opacity(0.75))
+        case .me:
+            Circle().fill(Color(.systemBackground)).frame(width: w * 0.42, height: w * 0.42)
+        default:
+            EmptyView()
+        }
     }
 }
