@@ -215,7 +215,7 @@ struct PortsView: View {
                 .padding(.top, 8)
             } label: {
                 let head = Text("Advanced").fontWeight(.semibold).foregroundStyle(.tint)
-                let rest = Text("TCP connect · \(model.timeoutSeconds) s timeout").foregroundStyle(.secondary)
+                let rest = Text("TCP connect · \(model.timeoutSeconds) s timeout\(model.showClosed ? "" : " · closed hidden")").foregroundStyle(.secondary)
                 Text("\(head)  \(rest)").font(.footnote)
             }
         }
@@ -281,6 +281,19 @@ struct PortsView: View {
                     }
                 }
                 .accessibilityElement(children: .combine)
+            }
+            // Say where hidden rows would be, so an all-closed result never looks like no result.
+            let hidden = model.showClosed ? 0 : model.rows.filter { $0.result?.outcome == .closed && !$0.isRejected }.count
+            if hidden > 0 {
+                HStack {
+                    Text("\(hidden) closed port\(hidden == 1 ? "" : "s") hidden").foregroundStyle(.secondary)
+                    Spacer()
+                    Button("Show") { model.showClosed = true }.fontWeight(.semibold)
+                }
+                .font(.subheadline)
+                .padding(.horizontal, 12)
+                .frame(minHeight: 44)
+                .background(Color(.tertiarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 12))
             }
         }
         .card()
