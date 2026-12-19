@@ -282,6 +282,21 @@ struct SubnetGridView: View {
                         .onTapGesture { if used.contains(a) || a == i.address { selected = a } }
                 }
             }
+            // The selection ring is drawn once, above every cell: drawn on its own cell, the
+            // cells painted after it (right and below) covered its edges.
+            .overlayPreferenceValue(SelectedCellKey.self) { anchor in
+                GeometryReader { g in
+                    if let anchor {
+                        let r = g[anchor]
+                        RoundedRectangle(cornerRadius: 5)
+                            .stroke(Color.primary, lineWidth: 1.5)
+                            .frame(width: r.width + 6, height: r.height + 6)
+                            .position(x: r.midX, y: r.midY)
+                    }
+                }
+                .allowsHitTesting(false)
+                .animation(.snappy(duration: 0.2), value: selected)
+            }
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(gridLabel(i, base, inUse: inUse, free: free))
             if let (lo, hi) = run, hi > lo {
@@ -294,8 +309,8 @@ struct SubnetGridView: View {
 
     private func cellView(_ c: SubnetMap.Cell, selected: Bool) -> some View {
         SubnetCellSwatch(cell: c, cornerRadius: 3)
-            // The ring sits outside the cell with a gap, so it shows on any fill, the white phone cell included.
-            .overlay(RoundedRectangle(cornerRadius: 5).stroke(selected ? Color.primary : Color.clear, lineWidth: 1.5).padding(-3))
+            // Report this cell's bounds when selected; the grid draws the ring (outside, with a gap, so it shows on any fill).
+            .anchorPreference(key: SelectedCellKey.self, value: .bounds) { selected ? $0 : nil }
             .aspectRatio(1, contentMode: .fit)
     }
 
@@ -341,6 +356,12 @@ struct SubnetGridView: View {
     private func key(_ c: SubnetMap.Cell, _ title: String) -> some View {
         HStack(spacing: 5) { SubnetCellSwatch(cell: c, cornerRadius: 3).frame(width: 14, height: 14); Text(title) }
     }
+}
+
+/// The selected cell's bounds, passed up to the grid so the ring is drawn above all cells.
+private struct SelectedCellKey: PreferenceKey {
+    static var defaultValue: Anchor<CGRect>? { nil }
+    static func reduce(value: inout Anchor<CGRect>?, nextValue: () -> Anchor<CGRect>?) { value = value ?? nextValue() }
 }
 
 /// One subnet cell: colour plus a mark, so the gateway and this phone don't rely on colour alone.
